@@ -1,4 +1,4 @@
-// Mirrors editor/PresetBar.cpp
+// The preset's name between previous and next, and Save
 import { useSyncExternalStore } from 'react';
 import { isSamePreset, type PresetBackend, type PresetEntry } from '../backend.ts';
 import { TextButton } from './controls.tsx';

@@ -1,4 +1,5 @@
-// Mirrors LevelMeter::Ballistics in controls/LevelMeter.h
+// How a meter's bar rises, falls and holds its clip light
+// As WebViewEditor::updateHz
 export const UPDATE_HZ = 30;
 export const CLIP_HOLD_TICKS = 2 * UPDATE_HZ;
 export const FLOOR_DB = -60;
@@ -21,6 +22,13 @@ export const updateBar = (bar: Bar, peak: number): Bar => {
   // Capped at the top of the scale, so even an infinite peak can still fall away
   const levelDb = Math.min(0, Math.max(gainToDecibels(peak), bar.levelDb - FALL_DB_PER_TICK));
   return { levelDb, clipTicks };
+};
+
+// For a meter drawn every few ticks: the ticks it skipped pass first, then the peak since it was last drawn
+export const updateBarAfter = (bar: Bar, peak: number, ticks: number): Bar => {
+  let updated = bar;
+  for (let skipped = 1; skipped < ticks; skipped++) updated = updateBar(updated, 0);
+  return updateBar(updated, peak);
 };
 
 export const barChanged = (before: Bar, after: Bar) =>

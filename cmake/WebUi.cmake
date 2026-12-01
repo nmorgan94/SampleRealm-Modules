@@ -1,4 +1,4 @@
-# A plugin's webui/: what a build of it reads, and the WebView editor's bundle.
+# A plugin's ui/: what a build of it reads, and the WebView editor's bundle.
 #
 # Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin, for a WebView editor):
 #     include(${SampleRealm-Modules_SOURCE_DIR}/cmake/WebUi.cmake)
@@ -6,13 +6,13 @@
 
 include_guard(GLOBAL)
 
-# Gives the files a webui build reads, leaving out those matching `skip`, and the file npm
+# Gives the files a build of ui/ reads, leaving out those matching `skip`, and the file npm
 # writes on every install, with the rule that installs
 function(webui_sources uiDir skip inputsVariable installedVariable)
     # Visual Studio runs npm.cmd to its end only when it is named in full
     find_program(NPM_EXECUTABLE NAMES npm.cmd npm REQUIRED)
 
-    # The commit npm installs into webui, and here before npm has run
+    # The commit npm installs into ui/, and here before npm has run
     cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH modulesRepoDir)
 
     file(GLOB_RECURSE inputs CONFIGURE_DEPENDS
@@ -32,9 +32,9 @@ function(webui_sources uiDir skip inputsVariable installedVariable)
     set(${installedVariable} "${installed}" PARENT_SCOPE)
 endfunction()
 
-# Builds webui's plugin page into the plugin, with the WebViewEditor that shows it
+# Builds ui/'s plugin page into the plugin, with the WebViewEditor that shows it
 function(add_webview_ui pluginTarget)
-    set(uiDir "${CMAKE_CURRENT_SOURCE_DIR}/webui")
+    set(uiDir "${CMAKE_CURRENT_SOURCE_DIR}/ui")
     set(webUiZip "${CMAKE_CURRENT_BINARY_DIR}/WebUI.zip")
 
     webui_sources("${uiDir}" "/src/demo/|/public/demo/|/web/(demo|testing)/" uiInputs npmInstalled)
@@ -61,8 +61,10 @@ function(add_webview_ui pluginTarget)
         juce_add_module("${modulesRepoDir}/webview_editor")
     endif()
 
-    # For a plugin whose native editor needs only add_plugin_controls
     add_plugin_editor(${pluginTarget})
+
+    # What WebViewEditor needs of JUCE. NEEDS_WEB_BROWSER and NEEDS_WEBVIEW2 stay with juce_add_plugin
+    target_compile_definitions(${pluginTarget} PRIVATE JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
 
     target_link_libraries(${pluginTarget} PRIVATE ${pluginTarget}_WebUI webview_editor)
 endfunction()

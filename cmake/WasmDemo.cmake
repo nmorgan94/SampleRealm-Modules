@@ -1,10 +1,10 @@
-# The web demo: the plugin's DSP as engine.wasm, beside the demo page built from ../webui.
+# The web demo: the plugin's DSP as engine.wasm, beside the demo page built from ../ui.
 #
 # Usage (from the plugin's wasm/CMakeLists.txt, after project() and its cmake/Modules.cmake):
 #     include(${SampleRealm-Modules_SOURCE_DIR}/cmake/WasmDemo.cmake)
 #     add_wasm_demo(SOURCES Engine.cpp ../Source/dsp/Effect.cpp)
 #
-# Makes the Engine target and the `ui` test, which runs webui's tests against the built engine.
+# Makes the Engine target and the `ui` test, which runs ui/'s tests against the built engine.
 
 include_guard(GLOBAL)
 
@@ -93,7 +93,7 @@ function(add_wasm_demo)
         OUTPUT_NAME "engine"
         SUFFIX ".wasm")
 
-    cmake_path(SET uiDir NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../webui")
+    cmake_path(SET uiDir NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../ui")
 
     # Uploaded as demos/<this folder>/
     set(demoFolder "${companyName}-${pluginName}-${pluginVersion}")
@@ -119,7 +119,7 @@ function(add_wasm_demo)
 
     add_custom_target(Demo ALL DEPENDS "${demoDir}/engine.wasm")
 
-    # webui/test/, which plays the built engine too
+    # ui/test/, which plays the built engine too
     add_test(NAME ui
         COMMAND ${NPM_EXECUTABLE} test
         WORKING_DIRECTORY "${uiDir}")

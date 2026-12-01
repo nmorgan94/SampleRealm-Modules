@@ -1,4 +1,4 @@
-// Mirrors ManualOverlay in editor/Manual.cpp
+// The manual, shown over the editor
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { TextButton } from './controls.tsx';
 import { juceHeight } from './fonts.ts';
@@ -67,7 +67,7 @@ export function useManual(markdown: string) {
   const close = useCallback(() => setOpen(false), []);
   const showManual = useCallback(() => setOpen(true), []);
 
-  // Mounted afresh each time, so it opens at the top as the native one does
+  // Mounted afresh each time, so it opens at the top
   const overlay = open && <Overlay blocks={blocks} close={close} />;
   return { showManual, overlay };
 }

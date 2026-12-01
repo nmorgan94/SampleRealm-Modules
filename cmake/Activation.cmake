@@ -1,4 +1,4 @@
-# The activation module: the activation bar, on the editor and licensing modules. Only for a plugin
+# The activation module: what the activation bar does, on the editor and licensing modules. Only for a plugin
 # that asks for a licence; without it a plugin has no licensing code.
 #
 # Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin, with add_plugin_core):

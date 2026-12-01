@@ -1,6 +1,6 @@
 //==============================================================================
 /**
- * What the menu's update items show and do, for the native menu and the WebView's.
+ * What the menu's update items show and do, for the WebView's menu.
  * Making one starts a check if one is due, so an editor makes it as it opens.
  */
 class UpdateActions : private juce::ChangeListener
@@ -20,9 +20,6 @@ public:
 
     // The plugin's page, in the browser
     void openPage();
-
-    // The notice when there is one, and the switch
-    void addMenuItems (juce::PopupMenu&);
 
     // The notice or the switch changed
     std::function<void()> onChange;

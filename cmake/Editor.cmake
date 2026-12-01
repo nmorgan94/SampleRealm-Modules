@@ -1,4 +1,4 @@
-# The editor module: the header, presets and overlays. The activation bar is add_plugin_activation's.
+# The editor module: presets, screenshots and About, for the WebView editor. add_webview_ui calls this.
 #
 # Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin, with add_plugin_core):
 #     include(${SampleRealm-Modules_SOURCE_DIR}/cmake/Editor.cmake)
@@ -6,7 +6,7 @@
 
 include_guard(GLOBAL)
 
-# The header's meter is in controls
+# createParameterLayout is in controls
 include(${CMAKE_CURRENT_LIST_DIR}/Controls.cmake)
 
 cmake_path(GET CMAKE_CURRENT_LIST_DIR PARENT_PATH modulesRepoDir)

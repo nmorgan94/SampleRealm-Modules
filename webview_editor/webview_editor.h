@@ -5,7 +5,7 @@
   vendor:             SampleRealm
   version:            1.0.0
   name:               WebView editor
-  description:        The plugin's webui/ shown in a WebView, and the native side of web/plugin/pluginBackend.ts.
+  description:        The plugin's ui/ shown in a WebView, and the native side of web/plugin/pluginBackend.ts.
   dependencies:       juce_gui_extra, editor
   minimumCppStandard: 20
 
@@ -16,6 +16,7 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <editor/editor.h>
+#include <samplerealm/PeakMeter.h>
 
 // Only a plugin with add_plugin_activation has it
 #if JUCE_MODULE_AVAILABLE_activation

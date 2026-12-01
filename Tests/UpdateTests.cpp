@@ -42,16 +42,6 @@ namespace
         juce::StringArray asked;
     };
 
-    juce::StringArray itemTexts (const juce::PopupMenu& menu)
-    {
-        juce::StringArray texts;
-
-        for (juce::PopupMenu::MenuItemIterator items (menu); items.next();)
-            if (! items.getItem().isSeparator)
-                texts.add (items.getItem().text);
-
-        return texts;
-    }
 }
 
 //==============================================================================
@@ -378,65 +368,34 @@ TEST_CASE_METHOD (UpdateFixture, "A due check runs on a background thread, and c
 }
 
 //==============================================================================
-namespace
+TEST_CASE_METHOD (UpdateFixture, "There is a notice only while there is an update, and the switch starts on", "[updates][ui]")
 {
-    // The switch is the last item
-    bool switchIsTicked (const juce::PopupMenu& menu)
+    // Asked before the actions are made: they start a check on another thread, which reads the clock and the reply
+    SECTION ("Up to date")
     {
-        auto ticked = false;
+        reply = replyWith ("1.2.0");
 
-        for (juce::PopupMenu::MenuItemIterator items (menu); items.next();)
-            ticked = items.getItem().isTicked;
+        UpdateCheck check (config());
+        check.askIfDue();
 
-        return ticked;
+        const UpdateActions actions (check);
+        CHECK (actions.isConfigured());
+        CHECK (actions.isChecking());
+        CHECK (actions.notice().isEmpty());
+    }
+
+    SECTION ("An update")
+    {
+        UpdateCheck check (config());
+        check.askIfDue();
+
+        const UpdateActions actions (check);
+        CHECK (actions.isChecking());
+        CHECK (actions.notice() == "v1.3.0 available");
     }
 }
 
-TEST_CASE_METHOD (UpdateFixture, "The menu has the notice only while there is an update, and always the switch", "[updates][ui]")
-{
-    reply = replyWith ("1.2.0");
-
-    UpdateCheck check (config());
-    check.askIfDue();
-
-    UpdateActions actions (check);
-
-    juce::PopupMenu upToDate;
-    actions.addMenuItems (upToDate);
-    CHECK (itemTexts (upToDate) == juce::StringArray { "Check for updates" });
-    CHECK (switchIsTicked (upToDate));
-    CHECK (actions.notice().isEmpty());
-
-    clock += juce::RelativeTime::days (1);
-    reply = replyWith ("1.3.0");
-    check.askIfDue();
-
-    juce::PopupMenu withUpdate;
-    actions.addMenuItems (withUpdate);
-    CHECK (itemTexts (withUpdate) == juce::StringArray { "v1.3.0 available", "Check for updates" });
-    CHECK (switchIsTicked (withUpdate));
-    CHECK (actions.notice() == "v1.3.0 available");
-}
-
-TEST_CASE_METHOD (UpdateFixture, "The items come under a separator in a menu that has others", "[updates][ui]")
-{
-    UpdateCheck check (config());
-    check.askIfDue();
-
-    UpdateActions actions (check);
-
-    juce::PopupMenu menu;
-    menu.addItem ("About", [] {});
-    actions.addMenuItems (menu);
-
-    juce::PopupMenu::MenuItemIterator items (menu);
-    items.next();
-    items.next();
-    CHECK (items.getItem().isSeparator);
-    CHECK (itemTexts (menu) == juce::StringArray { "About", "v1.3.0 available", "Check for updates" });
-}
-
-TEST_CASE_METHOD (UpdateFixture, "Turning the switch off unticks it, hides the notice and tells the editor", "[updates][ui]")
+TEST_CASE_METHOD (UpdateFixture, "Turning the switch off hides the notice and tells the editor", "[updates][ui]")
 {
     UpdateCheck check (config());
     check.askIfDue();
@@ -447,22 +406,17 @@ TEST_CASE_METHOD (UpdateFixture, "Turning the switch off unticks it, hides the n
 
     actions.setChecking (false);
 
-    juce::PopupMenu menu;
-    actions.addMenuItems (menu);
-    CHECK (itemTexts (menu) == juce::StringArray { "Check for updates" });
-    CHECK_FALSE (switchIsTicked (menu));
+    CHECK_FALSE (actions.isChecking());
+    CHECK (actions.notice().isEmpty());
     CHECK (changes == 1);
 }
 
-TEST_CASE_METHOD (UpdateFixture, "A build with no page adds nothing to the menu", "[updates][ui]")
+TEST_CASE_METHOD (UpdateFixture, "A build with no page has no update items", "[updates][ui]")
 {
     UpdateCheck check (config ({}));
-    UpdateActions actions (check);
+    const UpdateActions actions (check);
 
-    juce::PopupMenu menu;
-    actions.addMenuItems (menu);
-
-    CHECK (menu.getNumItems() == 0);
+    CHECK_FALSE (actions.isConfigured());
 }
 
 TEST_CASE_METHOD (UpdateFixture, "Opening an editor starts the check that is due", "[updates][ui]")

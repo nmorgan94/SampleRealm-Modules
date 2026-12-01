@@ -1,9 +1,10 @@
-// Mirrors controls/LabeledSlider.h and how LookAndFeel_V4 draws it
+// A rotary knob with its name, drawn as LookAndFeel_V4 does unless given a drawing of the plugin's own
 import { useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react';
 import type { EditorBackend, ParamInfo } from '../backend.ts';
 import { juceHeight } from './fonts.ts';
 import { useParam } from './hooks.ts';
 import { layOutAboveLabel, layOutBelowLabel, type Rect } from './layout.ts';
+import { useSpring } from './motion.ts';
 import { formatValue, fromProportion, parseValue, snap, toProportion } from './params.ts';
 
 // juce::Slider's defaults
@@ -11,7 +12,6 @@ export const ROTARY_START = 1.2 * Math.PI;
 export const ROTARY_END = 2.8 * Math.PI;
 const PIXELS_FOR_FULL_DRAG = 250;
 
-// LabeledSlider::nameHeight
 const NAME_HEIGHT = 16;
 
 // Angles run clockwise from 12 o'clock, as in juce::Path::addCentredArc
@@ -28,14 +28,17 @@ export const arcPath = (cx: number, cy: number, radius: number, from: number, to
 export type RotaryProps = { width: number; height: number; proportion: number; value: number; param: ParamInfo };
 export type Rotary = ComponentType<RotaryProps>;
 
+// For a plugin's own drawing too: the knob's radius in its bounds, and where a proportion points
+export const rotaryRadius = (width: number, height: number) => (Math.min(width, height) - 20) / 2;
+export const rotaryAngle = (proportion: number) => ROTARY_START + proportion * (ROTARY_END - ROTARY_START);
+
 function RotaryGraphic({ width, height, proportion }: RotaryProps) {
-  const inner = { width: width - 20, height: height - 20 };
   const cx = width / 2;
   const cy = height / 2;
-  const radius = Math.min(inner.width, inner.height) / 2;
+  const radius = rotaryRadius(width, height);
   const lineWidth = Math.min(8, radius * 0.5);
   const arcRadius = radius - lineWidth * 0.5;
-  const toAngle = ROTARY_START + proportion * (ROTARY_END - ROTARY_START);
+  const toAngle = rotaryAngle(proportion);
   const [dotX, dotY] = pointAt(cx, cy, arcRadius, toAngle);
 
   return (
@@ -51,10 +54,10 @@ function RotaryGraphic({ width, height, proportion }: RotaryProps) {
 
 type DragStart = { x: number; y: number; proportion: number };
 
-// controls/LabeledSlider.h
+// How long the value stays after a move, before the name comes back
 const NAME_DELAY_MS = 600;
 
-// LabeledSlider::styleLabel, as the props of the label's element
+// The props of the label's element
 export const styleLabel = (box: Rect, nameHeight = NAME_HEIGHT) => ({
   className: 'absolute flex items-center justify-center text-center font-bold leading-none',
   style: { ...box, fontSize: juceHeight(nameHeight) },
@@ -72,11 +75,9 @@ interface LabeledSliderProps {
   rotary?: Rotary;
   // As the LookAndFeel's drawLabel: a box behind the name, say. The typing box keeps its own
   labelClassName?: string;
-  // LabeledSlider::setNamePlacement: above, the knob takes all the room under the name
+  // Above, the knob takes all the room under the name
   namePlacement?: 'below' | 'above';
-  // LabeledSlider::setNameHeight
   nameHeight?: number;
-  // LabeledSlider::setLabelHeight
   labelHeight?: number;
   // As Slider::setMouseDragSensitivity
   pixelsForFullDrag?: number;
@@ -109,6 +110,7 @@ export function LabeledSlider({
   const [showValue, setShowValue] = useState(false);
   const [editing, setEditing] = useState(false);
   const proportion = toProportion(param, value);
+  const drawnProportion = useSpring(proportion, { immediate: drag.current !== null });
   const suffix = unit ?? param.unit;
   const text = valueText ? valueText(param, value) : suffix ? `${formatValue(param, value)} ${suffix}` : formatValue(param, value);
 
@@ -177,7 +179,7 @@ export function LabeledSlider({
         // As SliderAttachment's setDoubleClickReturnValue
         onDoubleClick={() => commit(param.defaultValue)}
       >
-        <Graphic width={layout.control.width} height={layout.control.height} proportion={proportion} value={value} param={param} />
+        <Graphic width={layout.control.width} height={layout.control.height} proportion={drawnProportion} value={value} param={param} />
       </div>
       {editing ? (
         <input

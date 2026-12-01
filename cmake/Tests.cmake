@@ -2,7 +2,7 @@
 # each test case with CTest. The tests drive the AudioProcessor directly, the way a host
 # would, so they check what the plugin does to audio and state rather than just that it loads.
 #
-# Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin, add_pluginval_tests and add_plugin_editor or add_plugin_controls):
+# Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin, add_pluginval_tests and add_webview_ui):
 #     include(${SampleRealm-Modules_SOURCE_DIR}/cmake/Tests.cmake)
 #     add_unit_tests(${PROJECT_NAME})
 
@@ -65,7 +65,7 @@ function(add_unit_tests pluginTarget)
         "${CMAKE_CURRENT_SOURCE_DIR}/Source"
         $<TARGET_PROPERTY:${pluginTarget},INCLUDE_DIRECTORIES>)
 
-    # PluginTestHelpers.h and EditorFixtures.h
+    # PluginTestHelpers.h
     cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH modulesRepoDir)
     target_include_directories(${testTarget} PRIVATE "${modulesRepoDir}/Tests")
 
@@ -73,7 +73,7 @@ function(add_unit_tests pluginTarget)
         ${pluginTarget}
         Catch2::Catch2WithMain)
 
-    # Not there for a plugin with add_plugin_controls alone
+    # Not there for a plugin without add_licensing
     if(TARGET licensing::fixtures)
         target_link_libraries(${testTarget} PRIVATE licensing::fixtures)
     endif()

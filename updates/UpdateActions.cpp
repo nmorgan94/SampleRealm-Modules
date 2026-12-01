@@ -26,19 +26,6 @@ void UpdateActions::openPage()
     juce::URL (check.pageAddress()).launchInDefaultBrowser();
 }
 
-void UpdateActions::addMenuItems (juce::PopupMenu& menu)
-{
-    if (! isConfigured())
-        return;
-
-    menu.addSeparator();
-
-    if (const auto text = notice(); text.isNotEmpty())
-        menu.addItem (text, [this] { openPage(); });
-
-    menu.addItem ("Check for updates", true, isChecking(), [this] { setChecking (! isChecking()); });
-}
-
 void UpdateActions::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     if (onChange != nullptr)

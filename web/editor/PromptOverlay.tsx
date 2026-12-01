@@ -1,4 +1,4 @@
-// Mirrors editor/PromptOverlay.h
+// The editor's own dialogs, over its parts: a message, a question, a line of text
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TextButton } from './controls.tsx';
 import { juceHeight } from './fonts.ts';
@@ -39,7 +39,7 @@ function Overlay({ shown, dismiss }: { shown: Shown; dismiss(): void }) {
 
   useEffect(() => input.current?.select(), [shown]);
 
-  // As PromptOverlay::show: grow by what the message overflows
+  // Grow by what the message overflows
   useLayoutEffect(() => {
     const box = message.current;
     setExtra(box ? box.scrollHeight - box.clientHeight : 0);

@@ -3,11 +3,11 @@
 //==============================================================================
 /** The page add_webview_ui builds into the plugin, with the functions and events it calls. */
 class WebViewEditor final : public juce::AudioProcessorEditor,
-                            public Screenshot::Source,
                             private juce::Timer
 {
 public:
-    static constexpr int updateHz = LevelMeter::Ballistics::updateHz;
+    // As UPDATE_HZ in web/editor/meter.ts
+    static constexpr int updateHz = 30;
 
     /** Sends the page an event. Only for use inside the onTick call it's passed to. */
     using EmitEvent = std::function<void (const juce::Identifier& name, const juce::var& payload)>;
@@ -65,9 +65,6 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    /** The page as the web view shows it, at the display's scale: JUCE can't paint it. */
-    void takeScreenshot (Screenshot::ImageCallback done) override;
-
 private:
     void timerCallback() override;
 
@@ -105,6 +102,12 @@ private:
     bool updateStatusUnsent = false;
    #endif
 
+    bool pageShowing() const;
+
+    // What the page last said: a window behind others is showing to JUCE, and its page is not
+    bool pageVisible = true;
+    bool pageWasShowing = false;
+    bool lastLevelSilent = false;
     juce::uint32 lastPresetChange = 0;
     int ticksSinceUpdate = 0;
 

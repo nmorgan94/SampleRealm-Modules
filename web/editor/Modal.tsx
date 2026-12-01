@@ -1,4 +1,4 @@
-// Mirrors editor/ModalOverlay.h
+// A panel over the whole editor that keeps the keyboard until it closes
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { juceHeight } from './fonts.ts';
 

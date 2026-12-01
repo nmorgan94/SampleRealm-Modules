@@ -1,10 +1,11 @@
-// Mirrors editor/HeaderBar.cpp
+// The strip along the top: title, preset bar, the "..." menu and the plugin's meter
 import { useEffect, useState, type ReactNode } from 'react';
 import { aboutText, type About } from './about.ts';
 import type { PresetBackend, UpdateBackend } from '../backend.ts';
 import { FittedText, TextButton } from './controls.tsx';
 import { juceHeight } from './fonts.ts';
 import { centred, type Rect } from './layout.ts';
+import { lowPowerMenuItems, pageLowPower } from './lowPower.ts';
 import { useMenu, type MenuItem } from './Menu.tsx';
 import { presetActions } from './presetActions.ts';
 import { PresetBar } from './PresetBar.tsx';
@@ -12,7 +13,7 @@ import type { Prompt } from './PromptOverlay.tsx';
 import { screenshotMenuItems, type ScreenshotBackend } from './screenshotActions.ts';
 import { updateMenuItems } from './updateActions.ts';
 
-// HeaderBar::Layout, which each plugin sets
+// Each plugin sets its own
 export interface HeaderLayout {
   height: number;
   // Left of the title, right of the meter
@@ -28,7 +29,6 @@ export interface HeaderLayout {
   meterInset: number;
 }
 
-// HeaderBar::resized
 const layOut = (width: number, layout: HeaderLayout) => {
   const { height, edge, titleWidth, gap, controlsHeight, meterWidth, meterInset } = layout;
   const meter: Rect = { left: width - edge - meterWidth, top: meterInset, width: meterWidth, height: height - 2 * meterInset };
@@ -42,10 +42,9 @@ const layOut = (width: number, layout: HeaderLayout) => {
   };
 };
 
-// HeaderBar::menuMarkSize
 const MENU_MARK_SIZE = 5;
 
-// HeaderBar::paintOverChildren: centred its own size in from the button's top right corner
+// Centred its own size in from the button's top right corner
 const menuMark = (menu: Rect): Rect => ({
   left: menu.left + menu.width - 1.5 * MENU_MARK_SIZE,
   top: menu.top + 0.5 * MENU_MARK_SIZE,
@@ -53,7 +52,7 @@ const menuMark = (menu: Rect): Rect => ({
   height: MENU_MARK_SIZE,
 });
 
-// HeaderBar::Title: bold, then a part in the regular weight
+// Bold, then a part in the regular weight
 export interface HeaderTitle {
   bold: string;
   regular: string;
@@ -64,12 +63,12 @@ interface HeaderBarProps {
   title: string | HeaderTitle | ((bounds: Rect) => ReactNode);
   width: number;
   layout: HeaderLayout;
-  // With `updates`, the menu has their items, and its button a dot while there is a notice: HeaderBar::setMenuMarked
+  // With `updates`, the menu has their items, and its button a dot while there is a notice
   backend: { info: About; running: string; presets: PresetBackend; updates?: UpdateBackend } & ScreenshotBackend;
   prompt: Prompt;
   showManual(): void;
   meter(bounds: Rect): ReactNode;
-  // HeaderBar::setOwnMenuItems: the plugin's own items, asked for each time the menu opens
+  // The plugin's own items, asked for each time the menu opens
   ownMenuItems?: () => MenuItem[];
 }
 
@@ -93,6 +92,7 @@ export function HeaderBar({ title, width, layout, backend, prompt, showManual, m
       { kind: 'item', label: 'About', onSelect: () => prompt.showMessage('About', aboutText(backend.info, backend.running)) },
       ...screenshotMenuItems(backend, prompt),
       ...(ownMenuItems?.() ?? []),
+      ...lowPowerMenuItems(pageLowPower()),
       ...updateMenuItems(updates),
     ]);
   };

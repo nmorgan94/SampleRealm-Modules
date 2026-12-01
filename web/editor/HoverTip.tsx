@@ -1,4 +1,4 @@
-// Mirrors editor/HoverTip.h, plus tap to toggle on touch
+// A tip shown while the pointer is over its target, or toggled by a tap on touch
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { juceHeight } from './fonts.ts';
 import type { Rect } from './layout.ts';

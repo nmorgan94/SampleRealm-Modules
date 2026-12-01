@@ -2,17 +2,6 @@
 
 namespace Screenshot
 {
-    // Pixels per point of an editor JUCE paints, whatever the display's
-    constexpr float paintedScale = 2.0f;
-
-    void of (juce::Component& editor, ImageCallback done)
-    {
-        if (auto* source = dynamic_cast<Source*> (&editor))
-            source->takeScreenshot (std::move (done));
-        else
-            done (editor.createComponentSnapshot (editor.getLocalBounds(), true, paintedScale));
-    }
-
     juce::Result writePng (const juce::Image& image, const juce::File& file)
     {
         if (! image.isValid())
@@ -45,19 +34,16 @@ namespace Screenshot
         return folder.getNonexistentChildFile (name, ".png");
     }
 
-    void saveToDesktop (juce::AudioProcessorEditor& editor, std::function<void (const juce::Result&)> done)
+    juce::Result saveToDesktop (const juce::Image& image, const juce::String& pluginName)
     {
-        of (editor, [pluginName = editor.processor.getName(), whenShown = std::move (done)] (const juce::Image& image)
-        {
-            // Named once the picture is here, so two taken in the same second don't share a name
-            const auto file = fileIn (juce::File::getSpecialLocation (juce::File::userDesktopDirectory),
-                                      pluginName, juce::Time::getCurrentTime());
-            const auto result = writePng (image, file);
+        // Named once the picture is here, so two taken in the same second don't share a name
+        const auto file = fileIn (juce::File::getSpecialLocation (juce::File::userDesktopDirectory),
+                                  pluginName, juce::Time::getCurrentTime());
+        const auto result = writePng (image, file);
 
-            if (result.wasOk())
-                file.revealToUser();
+        if (result.wasOk())
+            file.revealToUser();
 
-            whenShown (result);
-        });
+        return result;
     }
 }

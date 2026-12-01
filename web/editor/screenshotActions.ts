@@ -1,4 +1,4 @@
-// Mirrors HeaderBar::saveScreenshot
+// The menu's Screenshot item
 import type { EditorBackend } from '../backend.ts';
 import type { MenuItem } from './Menu.tsx';
 import type { Prompt } from './PromptOverlay.tsx';

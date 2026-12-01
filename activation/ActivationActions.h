@@ -2,7 +2,7 @@
 
 //==============================================================================
 /**
- * What the activation bar's buttons do, for the native bar and the WebView's.
+ * What the activation bar's buttons do, called by WebViewEditor.
  * Each way of offering a licence gives a message for the user, empty when there is nothing to say.
  */
 class ActivationActions

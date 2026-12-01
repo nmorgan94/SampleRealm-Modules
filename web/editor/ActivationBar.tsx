@@ -1,4 +1,4 @@
-// Mirrors editor/ActivationBar.cpp
+// The strip along the bottom of an unactivated plugin, with its ways to activate
 import { useSyncExternalStore } from 'react';
 import type { ActivationBackend } from '../backend.ts';
 import { TextButton } from './controls.tsx';
@@ -6,10 +6,8 @@ import { juceHeight } from './fonts.ts';
 import type { Rect } from './layout.ts';
 import type { Prompt } from './PromptOverlay.tsx';
 
-// ActivationBar::height
 export const ACTIVATION_BAR_HEIGHT = 36;
 
-// ActivationBar::resized
 function layOut(width: number) {
   const top = 6;
   const height = ACTIVATION_BAR_HEIGHT - 2 * top;

@@ -11,11 +11,14 @@ Code shared by every SampleRealm plugin, fetched by each at a pinned commit.
 | --- | --- |
 | `core/samplerealm/` | Headers the plugin and its wasm engine share: parameter specs and values, UI info, transport, peak meter, spectrum analyser |
 | `licensing/` | JUCE module: machine code, offline licence verification, activation |
-| `controls/` | JUCE module: `createParameterLayout`, `LabeledSlider`, `LevelMeter`. Needs none of the modules below |
-| `editor/` | JUCE module: header bar, presets, overlays, About, screenshots, on top of `controls/`. No licensing |
-| `activation/` | JUCE module: the activation bar, on `editor/` and `licensing/` |
-| `updates/` | JUCE module: asks the website for the plugin's latest version, and the menu items that tell the user. Needs none of the modules above |
-| `webview_editor/` | JUCE module: `WebViewEditor`, the native side of `web/plugin/pluginBackend.ts` |
+| `controls/` | JUCE module: `createParameterLayout`. Needs none of the modules below |
+| `editor/` | JUCE module: what the editor needs natively: presets, screenshots, where the plugin runs. No licensing |
+| `activation/` | JUCE module: what the activation bar's buttons do, on `editor/` and `licensing/` |
+| `updates/` | JUCE module: asks the website for the plugin's latest version, and what the menu's update items do. Needs none of the modules above |
+| `webview_editor/` | JUCE module: `WebViewEditor`, which shows a plugin's `ui/` and is the native side of `web/plugin/pluginBackend.ts` |
+
+The editor itself is in `web/editor/`. The native JUCE one (header, overlays, slider, meter, activation bar) was
+removed after commit `bffda6e`: a plugin that still has a native editor stays pinned at or before it.
 
 ### CMake
 
@@ -29,7 +32,7 @@ Each file starts with how to call it.
 | `cmake/Editor.cmake` | `add_plugin_editor(<plugin target>)`: `<editor/editor.h>`, with controls |
 | `cmake/Activation.cmake` | `add_plugin_activation(<plugin target>)`: `<activation/activation.h>`, with the editor and licensing |
 | `cmake/Updates.cmake` | `add_plugin_updates(<plugin target>)`: `<updates/updates.h>` |
-| `cmake/WebUi.cmake` | `add_webview_ui(<plugin target>)`: `webui/` built into the plugin, and `<webview_editor/webview_editor.h>` |
+| `cmake/WebUi.cmake` | `add_webview_ui(<plugin target>)`: `ui/` built into the plugin, and `<webview_editor/webview_editor.h>` |
 | `cmake/WasmDemo.cmake` | `add_wasm_demo(SOURCES ...)`: the web demo's engine and page |
 | `cmake/Tests.cmake` | `add_unit_tests(<plugin target>)`: the plugin's `Tests/` with Catch2 and CTest |
 | `cmake/Pluginval.cmake` | `add_pluginval_tests(<plugin target>)`: pluginval on each format |
@@ -41,18 +44,18 @@ The npm package `@samplerealm/modules`. Imports name the file: `@samplerealm/mod
 | Folder | Holds |
 | --- | --- |
 | `web/backend.ts` | The contract between an editor and what runs it |
-| `web/editor/` | The React twins of `controls/` and `editor/`, with the menu, text button, parameter maths and `useParam` |
+| `web/editor/` | The editor's parts: header, presets, overlays, slider, meter, menu, text button, parameter maths, `useParam`, `motion.ts`, `lowPower.ts` and `ShaderCanvas.tsx` |
 | `web/plugin/` | `pluginBackend`, the backend inside a WebView |
 | `web/demo/` | The web demo: frame, engine loading, worklet backend, local presets (`processor.js` is imported with `?url`) |
-| `web/build/` | `webuiConfig`, for the plugin's `webui/vite.config.ts` |
+| `web/build/` | `webuiConfig`, for the plugin's `ui/vite.config.ts` |
 | `web/testing/` | Set-up for a plugin's own web tests |
 
 ### Tests
 
 | Folder | Holds |
 | --- | --- |
-| `Tests/` | The C++ tests, and headers a plugin's tests include: `LicenceFixtures.h`, `EditorFixtures.h`, `PluginTestHelpers.h` |
-| `Tests/editor-only/` | The editor built as a plugin without activation has it, with no licensing |
+| `Tests/` | The C++ tests, and headers a plugin's tests include: `LicenceFixtures.h`, `PluginTestHelpers.h` |
+| `Tests/editor-only/` | The editor module built as a plugin without activation has it, with no licensing |
 | `Tests/plugin/` | Tests built into every plugin's tests through `licensing::fixtures`: its company and product names, and that it never trusts the test key |
 | `Tests/fixtures/licence/` | The test key and licences, copied from the website |
 | `Tests/web/` | The web tests |
@@ -63,9 +66,23 @@ cmake --workflow --preset test-release   # Release, as CI runs
 npm ci && npm run typecheck && npm test  # web/
 ```
 
+### Measuring an editor
+
+macOS only, on the plugin's installed Audio Unit. Its windows come to the front for about 40 seconds.
+
+```bash
+tools/editor-host/measure.sh <type> <subtype> <manufacturer> <editors> [audio]
+tools/editor-host/measure.sh aufx Plgn Cmpy 4 audio   # JUCE-Starter
+```
+
+- It gives CPU as a share of one core, from CPU time used over 20 seconds, and memory, for the host and WebKit together.
+- It fails unless every window counted as visible and every page drew: a covered page is sent nothing, so costs nothing.
+- Measure one and four editors, with and without audio, before and after a change to an editor.
+
 ## Using it in a plugin
 
-One line in the plugin's `webui/package.json` names the copy every build uses:
+One line in the plugin's `ui/package.json` names the copy every build uses (`webui/` in a plugin
+pinned before the folder was renamed):
 
 ```json
 "dependencies": {
@@ -75,7 +92,7 @@ One line in the plugin's `webui/package.json` names the copy every build uses:
 
 - The plugin's `cmake/Modules.cmake` reads that line and sets `SampleRealm-Modules_SOURCE_DIR`.
 - To try a change before pushing, make the line `"file:../../SampleRealm-Modules"` and run
-  `npm install` in the plugin's `webui/`.
+  `npm install` in the plugin's `ui/`.
 - `LICENCE_KEYS`, `ACTIVATION_URL` and `UPDATE_URL` are the plugin's environment variables. This repo holds none of them.
 - Tailwind needs `@source '<path to node_modules>/@samplerealm/modules/web';` in the demo's
   stylesheet and `.../web/editor` in the plugin's.
@@ -84,22 +101,18 @@ One line in the plugin's `webui/package.json` names the copy every build uses:
 
 ### A plugin without the header
 
-- Its native build calls `add_plugin_controls` in place of `add_plugin_editor`, and includes
-  `<controls/controls.h>`: no header, presets or overlays are compiled in. Its WebView build still
-  gets them, as `webview_editor` is built on `editor`; `add_webview_ui` brings them in, without licensing.
 - `WebViewEditor::Plugin` takes `presets` and `meter` as pointers, null by default. Its page then
   uses `editorBackend()`, an `EditorBackend`, in place of `pluginBackend()`, adding `onLevel` if it has a meter.
 - `DemoFrame` takes an `overlay`, shown over the editor without being scaled with it.
-- `LabeledSlider::labelHeight`, and `LABEL_HEIGHT` in `layout.ts`, are the height it adds under the knob.
+- `LABEL_HEIGHT` in `layout.ts` is the height a slider's name adds under the knob.
 - `Plugin::onTick` sends the plugin's own events to the page, and `Plugin::background` is its colour.
   `Plugin::withOptions` adds the plugin's own native functions and initialisation data.
-- `LabeledSlider.tsx` takes the plugin's `rotary` drawing, a `unit`, and a `labelClassName` for
-  what its LookAndFeel's `drawLabel` adds, such as a box behind the name.
-- The name goes above with `setNamePlacement` / `namePlacement="above"`, sized by `setNameHeight` / `nameHeight`.
-  Native drag distance and value text are the slider's own; the web's are `pixelsForFullDrag` and `valueText`.
-- A choice parameter reads a typed name in any case, then a number, natively and in `parseValue`.
+- `LabeledSlider.tsx` takes the plugin's `rotary` drawing, a `unit`, and a `labelClassName`, for a box behind the name say.
+- The name goes above with `namePlacement="above"`, sized by `nameHeight`. `pixelsForFullDrag` and `valueText`
+  set its drag distance and value text.
+- A choice parameter reads a typed name in any case, then a number, from the host and in `parseValue`.
 - `engineAt(path)(channels, rate)` takes a sample rate, or `null` for an engine never prepared.
-- `HeaderBar` takes a `Title { bold, regular }`, and `HeaderBar.tsx` a `{ bold, regular }`, for a title in two weights.
+- `HeaderBar.tsx` takes a `{ bold, regular }`, for a title in two weights.
 - `LevelMeter.tsx` takes `channels`, the bars shown before the first level.
 - `TestHelpers::process (processor, buffer, message)` plays one MIDI message at the start of the block, for a synth.
 - A `toggle (...)` spec is an `AudioParameterBool`; `notAutomatable (...)` around any spec keeps hosts from automating it.
@@ -111,9 +124,9 @@ One line in the plugin's `webui/package.json` names the copy every build uses:
 - `onEvent (name, listener)` in `pluginBackend.ts` hears what `Plugin::onTick` emits, and
   `initialData (name)` reads what `Plugin::withOptions` adds.
 - `withCentre (spec, value)` skews a real spec's range so that value sits half way, in place of `skew`; `skewOf (spec)` is the skew either way.
-- `HeaderBar` takes a `juce::Component&` in place of the title, and `HeaderBar.tsx` a function of the title's bounds, for a title of the plugin's own.
-- `HeaderBar::setOwnMenuItems`, and `ownMenuItems` in `HeaderBar.tsx`, add the plugin's own items to the menu.
-- `LabeledSlider::setLabelHeight`, and `labelHeight` in `LabeledSlider.tsx`, set the room the name takes. `parseText` reads typed
+- `HeaderBar.tsx` takes a function of the title's bounds in place of the title, for a title of the plugin's own.
+- `ownMenuItems` in `HeaderBar.tsx` adds the plugin's own items to the menu.
+- `labelHeight` in `LabeledSlider.tsx` sets the room the name takes. `parseText` reads typed
   text the plugin's way, and the `rotary` drawing is given the `param`.
 - `workletBackend`'s `typeParameter` types presets by a choice, as `PresetManager::Config::typeParameterId`, and `extraState` adds
   state outside the parameters to them, stored as each preset's `extra`; `markModified()` reports an edit to it.
@@ -127,16 +140,36 @@ One line in the plugin's `webui/package.json` names the copy every build uses:
   resizable, opening at `width` and `height`, and `Plugin::onResized` hears its size.
 - `Transport::available` is false where there's no host transport, as in the Standalone. `Transport::hostPlaying` is the
   host's own flag, for a plugin that doesn't need the position. A wasm engine's `setTransport` sets both itself.
-- `TextButton` in `controls.tsx` takes a `label` for screen readers, as `Component::setTitle`.
+- `TextButton` in `controls.tsx` takes a `label` for screen readers.
 - A `parseText` answer is snapped to the parameter's range and step.
 - For info of the plugin's own beside `uiInfo`: `JsonText::quoted` and `JsonText::number` in `UiInfoJson.h` write it, and
   `readJson (engine, pointer)` reads it. `loadEngine` also gives the compiled `module`, for an engine of the page's own.
 
+### The editor
+
+As JUCE-Starter. Every build needs Node, and on Windows the WebView2 package.
+
+- `juce_add_plugin` takes `NEEDS_WEB_BROWSER TRUE` and `NEEDS_WEBVIEW2 TRUE`, and `add_webview_ui` is called on
+  every build: it defines `JUCE_WEB_BROWSER=1` and `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1` itself.
+- `add_webview_ui` brings in `editor/` and `controls/`: `WebViewEditor` uses their presets and screenshots.
+- `useSpring (target)` in `motion.ts` eases a drawn value to its target, and follows it exactly while `immediate`, as during a drag.
+- `ShaderCanvas.tsx` draws a fragment shader behind or between the editor's parts. Its `uniforms` returns null
+  when nothing changed, and it then draws nothing until `onChange` calls back. Its first answer is its first
+  frame. A shader this GPU won't take is logged and not drawn.
+- `HeaderBar` adds "Low power UI" to its menu, kept in the page's `localStorage`. With it on, or the system's
+  "Reduce motion", springs jump and a `ShaderCanvas` shows its `restingUniforms` as one frame, leaving
+  `uniforms` and `onChange` alone. A plugin's own motion asks `useStillUi()`.
+- "Low power UI" also draws `LevelMeter` every other tick (`updateBarAfter`), and a plugin's own displays
+  should ask `useLowPowerUi()` and halve their rate.
+- `ShaderCanvas` draws 30 times a second at most, or its `framesPerSecond`.
+- Send the page nothing when nothing changed: `WebViewEditor` sends a silent `level` once, and an `onTick` does the same.
+- A page that can't be seen, its window behind others say, tells `WebViewEditor` (`pageVisible`), which then
+  sends it nothing and doesn't call `onTick`.
+
 ### A plugin without activation
 
-It has no licensing code: it calls `add_plugin_editor` or `add_plugin_controls`, not `add_plugin_activation`,
-and leaves out `PLUGIN_REQUIRE_ACTIVATION`, `Plugin::activation` and the activation bar. Its WebView page
-is told the bar never shows. A plugin with activation calls `add_plugin_activation` and includes
+It has no licensing code: it doesn't call `add_plugin_activation`, and leaves out
+`PLUGIN_REQUIRE_ACTIVATION` and `Plugin::activation`. Its page is told the bar never shows. A plugin with activation calls `add_plugin_activation` and includes
 `<activation/activation.h>`.
 
 ### Update notices
@@ -151,33 +184,26 @@ The contract is the website's `docs/update-check.md`. The plugin only tells the 
   load plugins to scan them.
 - A process's instances share what they know, so one asks for all of them and each shows the same switch.
 - `Tests/PluginTestHelpers.h` calls `UpdateCheck::ignoreUpdateUrl()`, so a plugin's tests never ask the website.
-- Native: `header.setOwnMenuItems` adds `UpdateActions::addMenuItems`, and `UpdateActions::onChange` sets
-  `header.setMenuMarked (actions.notice().isNotEmpty())`.
-- WebView: `WebViewEditor::Plugin::updates`. `HeaderBar.tsx` takes the backend's `updates`. The demo has none.
+- The plugin gives `WebViewEditor::Plugin::updates`, and `HeaderBar.tsx` takes the backend's `updates`. The demo has none.
 
 ### Screenshots
 
 "Screenshot" in the header's menu saves a PNG of the editor, at exactly its bounds, on the desktop as
 `<plugin name> <date> <time>.png`, and shows it in Finder or Explorer. A plugin does nothing to have it.
 
-- Native: `Screenshot::of` paints the editor at twice its size, whatever the display. A menu or a combo box's
-  list is its own window, so never in the picture.
-- WebView: JUCE can't paint the page, so `WebViewEditor` is a `Screenshot::Source` and asks the web view, which
+- JUCE can't paint the page, so `WebViewEditor` asks the web view (`WebViewScreenshot`), which
   gives the display's scale: twice the size only on a Retina screen. The page waits for its menu to go first.
 - The demo has none, and neither has a plugin without the header.
 
 ### What the plugin supplies to the editor
 
-- Native colours: its LookAndFeel sets the colour IDs of `HeaderBar`, `ModalOverlay`, `ActivationBar`
-  and `LevelMeter`, and draws the rotary slider.
-- Native fonts: its LookAndFeel implements `EditorFonts`.
-- Web colours: its stylesheet defines `--color-` `background`, `widget`, `line`, `fg`, `thumb`,
+- Colours: its stylesheet defines `--color-` `background`, `widget`, `line`, `fg`, `thumb`,
   `clip`, `header`, `title`, `activation`, `activation-outline`, `overlay-dim`, `overlay-panel`,
   `overlay-outline`, `input`, `input-outline`, `input-focus`, `input-highlight` and `scrollbar`.
   Optional, falling back to those: `button-text`, `meter-background`, `menu`, `menu-header`,
   `menu-highlight` and `menu-highlight-text`.
-- Web fonts: `fonts.ts` assumes Orbitron.
-- The manual: `ManualOverlay (markdown)` and `useManual(markdown)`.
+- Fonts: `fonts.ts` assumes Orbitron.
+- The manual: `useManual(markdown)`.
 
 ## Rules
 

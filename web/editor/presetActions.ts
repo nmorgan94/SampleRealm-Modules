@@ -1,4 +1,4 @@
-// Mirrors editor/PresetActions.cpp
+// What the preset bar and the menu's preset items do
 import type { PresetBackend, PresetEntry } from '../backend.ts';
 import type { MenuItem } from './Menu.tsx';
 import type { Prompt } from './PromptOverlay.tsx';

@@ -5,7 +5,7 @@
   vendor:             SampleRealm
   version:            1.0.0
   name:               Editor
-  description:        The header, presets and overlays, on top of the controls module.
+  description:        What the WebView editor needs natively: presets, screenshots and where the plugin is running. The editor's parts are in web/editor.
   dependencies:       juce_audio_processors, juce_gui_basics, controls
   minimumCppStandard: 20
 
@@ -26,14 +26,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <controls/controls.h>
 
-#include "EditorFonts.h"
-#include "ModalOverlay.h"
-#include "PromptOverlay.h"
-#include "Manual.h"
-#include "HoverTip.h"
 #include "Screenshot.h"
 #include "PresetManager.h"
-#include "PresetActions.h"
-#include "PresetBar.h"
-#include "HeaderBar.h"
 #include "About.h"

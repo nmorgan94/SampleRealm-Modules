@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include "EditorFixtures.h"
 #include "PluginTestHelpers.h"
 #include "StubPlugin.h"
 
@@ -41,8 +40,6 @@ namespace
 
         float gain()   { return getParameter (processor, StubPlugin::gainId); }
     };
-
-    struct PresetOverlayFixture : EditorFixtures::OverlayFixture, PresetFixture {};
 
     const juce::StringArray factoryNames { "Boost +3", "Boost +6", "Cut -6", "Cut -12", "Cut -24" };
 }
@@ -237,21 +234,14 @@ TEST_CASE_METHOD (PresetFixture, "Next and previous step past a preset that won'
     CHECK (presets.getCurrent().name == "A");
 }
 
-TEST_CASE_METHOD (PresetOverlayFixture, "Choosing a preset that won't load says so, and keeps the current one", "[presets][ui]")
+TEST_CASE_METHOD (PresetFixture, "A preset that won't load keeps the current one", "[presets]")
 {
-    PromptOverlay prompt;
-    parent.addChildComponent (prompt);
-    PresetActions actions { presets, prompt };
-
     REQUIRE (presets.saveUserPreset ("A", {}).wasOk());
     REQUIRE (userDirectory.getChildFile ("Broken.srtest").replaceWithText ("not a preset"));
     presets.refreshUserPresets();
 
-    actions.load (presets.find ("A", false).value());
-    CHECK_FALSE (prompt.isVisible());
-
-    actions.load (presets.find ("Broken", false).value());
-    CHECK (prompt.isVisible());
+    CHECK (presets.loadPreset (presets.find ("A", false).value()));
+    CHECK_FALSE (presets.loadPreset (presets.find ("Broken", false).value()));
     CHECK (presets.getCurrent().name == "A");
 }
 

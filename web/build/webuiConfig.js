@@ -1,4 +1,4 @@
-// A plugin's webui/vite.config.ts. JavaScript, because Node won't run TypeScript from node_modules
+// A plugin's ui/vite.config.ts. JavaScript, because Node won't run TypeScript from node_modules
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

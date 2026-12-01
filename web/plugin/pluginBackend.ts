@@ -107,8 +107,21 @@ export const onEvent = <Payload>(name: string, listener: (payload: Payload) => v
 // For a plugin whose WebViewEditor was given a meter
 export const onLevel = (listener: (level: Level) => void) => onEvent('level', listener);
 
+// WebViewEditor sends a page nothing while it can't be seen, as when its window is behind others
+let reportingVisibility = false;
+
+function reportVisibility() {
+  if (reportingVisibility) return;
+  reportingVisibility = true;
+  const pageVisible = getNativeFunction('pageVisible');
+  const report = () => void pageVisible(document.visibilityState === 'visible');
+  document.addEventListener('visibilitychange', report);
+  report();
+}
+
 // For a plugin whose WebViewEditor was given no presets
 export function editorBackend(data = initialisationData()): EditorBackend {
+  reportVisibility();
   const { uiInfo, activationStatus, updateStatus, running } = data;
   const activation = JSON.parse(activationStatus[0]) as ActivationStatus;
   const info = JSON.parse(uiInfo[0]) as UiInfo;

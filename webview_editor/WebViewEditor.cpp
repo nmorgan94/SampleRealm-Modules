@@ -107,6 +107,9 @@ WebViewEditor::WebViewEditor (juce::AudioProcessor& pluginProcessor, const Plugi
 
     browser = std::make_unique<SinglePageBrowser> (createOptions());
     hideMacWebViewBackground (*browser);
+    // JUCE's browser calls itself opaque, and nothing of the editor is painted under an opaque child:
+    // until the page draws, the host's window would show through
+    browser->setOpaque (false);
 
     for (size_t i = 0; i < relays.size(); ++i)
     {
@@ -167,12 +170,21 @@ juce::WebBrowserComponent::Options WebViewEditor::createOptions()
     // Completes with a message for the user, empty once saved
     options = options.withNativeFunction ("screenshot", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion complete)
     {
-        Screenshot::saveToDesktop (*this, [editor = juce::Component::SafePointer<WebViewEditor> (this), completeSave = std::move (complete)] (const juce::Result& result)
+        WebViewScreenshot::of (*browser, [editor = juce::Component::SafePointer<WebViewEditor> (this), pluginName = processor.getName(),
+                                          completeSave = std::move (complete)] (const juce::Image& image)
         {
+            const auto result = Screenshot::saveToDesktop (image, pluginName);
+
             // The completion needs the browser, which goes with the editor
             if (editor != nullptr)
                 completeSave (result.getErrorMessage());
         });
+    });
+
+    options = options.withNativeFunction ("pageVisible", [this] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion complete)
+    {
+        pageVisible = args[0];
+        complete ({});
     });
 
     if (plugin.withOptions != nullptr)
@@ -321,7 +333,7 @@ juce::WebBrowserComponent::Options WebViewEditor::withActivationFunctions (const
 // Once a second, in case another instance activated this plugin
 void WebViewEditor::checkActivation()
 {
-    if (! activationBarShowing || ++ticksSinceActivationCheck < updateHz || ! browser->isShowing())
+    if (! activationBarShowing || ++ticksSinceActivationCheck < updateHz)
         return;
 
     ticksSinceActivationCheck = 0;
@@ -388,9 +400,30 @@ std::optional<juce::WebBrowserComponent::Resource> WebViewEditor::getResource (c
     return std::nullopt;
 }
 
+bool WebViewEditor::pageShowing() const
+{
+    return pageVisible && browser->isShowing();
+}
+
+// A page that can't be seen is sent nothing: each event costs more there than on screen
 void WebViewEditor::timerCallback()
 {
-    if (plugin.onTick != nullptr && browser->isShowing())
+    if (! pageShowing())
+    {
+        pageWasShowing = false;
+        return;
+    }
+
+    // Back in view: what was played meanwhile is dropped, and the page hears where the level stands
+    if (! std::exchange (pageWasShowing, true))
+    {
+        if (plugin.meter != nullptr)
+            plugin.meter->reset();
+
+        lastLevelSilent = false;
+    }
+
+    if (plugin.onTick != nullptr)
         plugin.onTick ([this] (const juce::Identifier& name, const juce::var& payload)
         {
             browser->emitEventIfBrowserIsVisible (name, payload);
@@ -405,18 +438,29 @@ void WebViewEditor::timerCallback()
     if (plugin.meter != nullptr)
     {
         juce::Array<juce::var> peaks;
+        bool silent = true;
 
         for (int channel = 0; channel < plugin.meter->getNumChannels(); ++channel)
-            peaks.add (plugin.meter->readAndReset (channel));
+        {
+            const auto peak = plugin.meter->readAndReset (channel);
+            silent = silent && peak == 0.0f;
+            peaks.add (peak);
+        }
 
-        auto level = std::make_unique<juce::DynamicObject>();
-        level->setProperty ("peaks", peaks);
-        browser->emitEventIfBrowserIsVisible ("level", juce::var (level.release()));
+        // As the demo's processor.js: silence is sent once, then nothing until there's sound
+        if (! silent || ! lastLevelSilent)
+        {
+            auto level = std::make_unique<juce::DynamicObject>();
+            level->setProperty ("peaks", peaks);
+            browser->emitEventIfBrowserIsVisible ("level", juce::var (level.release()));
+        }
+
+        lastLevelSilent = silent;
     }
 
     if (plugin.presets != nullptr)
     {
-        if (const auto change = plugin.presets->getChangeCounter(); change != lastPresetChange && browser->isShowing())
+        if (const auto change = plugin.presets->getChangeCounter(); change != lastPresetChange)
         {
             lastPresetChange = change;
             browser->emitEventIfBrowserIsVisible ("presetStatus", presetStatus (*plugin.presets));
@@ -424,7 +468,7 @@ void WebViewEditor::timerCallback()
     }
 
    #if JUCE_MODULE_AVAILABLE_updates
-    if (updateStatusUnsent && browser->isShowing())
+    if (updateStatusUnsent)
     {
         updateStatusUnsent = false;
         browser->emitEventIfBrowserIsVisible ("updateStatus", updateStatus());
@@ -434,11 +478,6 @@ void WebViewEditor::timerCallback()
    #if JUCE_MODULE_AVAILABLE_activation
     checkActivation();
    #endif
-}
-
-void WebViewEditor::takeScreenshot (Screenshot::ImageCallback done)
-{
-    WebViewScreenshot::of (*browser, std::move (done));
 }
 
 void WebViewEditor::paint (juce::Graphics& g)

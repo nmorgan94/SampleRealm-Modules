@@ -1,10 +1,10 @@
-// Mirrors controls/LevelMeter.h
+// A bar per channel, with a clip light above it
 import { useEffect, useRef, useState } from 'react';
 import type { PluginBackend } from '../backend.ts';
 import { centred } from './layout.ts';
-import { barChanged, emptyBar, FLOOR_DB, isClipping, updateBar, UPDATE_HZ, type Bar } from './meter.ts';
+import { LOW_POWER_TICKS_PER_DRAW, useLowPowerUi } from './lowPower.ts';
+import { barChanged, emptyBar, FLOOR_DB, isClipping, updateBarAfter, UPDATE_HZ, type Bar } from './meter.ts';
 
-// LevelMeter::barWidth
 export const BAR_WIDTH = 12;
 const GAP = 3;
 const MAX_CHANNELS = 2;
@@ -18,6 +18,7 @@ function useBars(backend: LevelSource, channels: number) {
   const [bars, setBars] = useState<Bar[]>(() => Array.from({ length: channels }, emptyBar));
   // The loudest peak per channel since the last tick
   const pending = useRef<number[]>(new Array(channels).fill(0));
+  const ticksPerDraw = useLowPowerUi() ? LOW_POWER_TICKS_PER_DRAW : 1;
 
   useEffect(
     () =>
@@ -33,13 +34,13 @@ function useBars(backend: LevelSource, channels: number) {
       const peaks = pending.current;
       pending.current = new Array(peaks.length).fill(0);
       setBars((current) => {
-        const next = peaks.map((peak, channel) => updateBar(current[channel] ?? emptyBar(), peak));
+        const next = peaks.map((peak, channel) => updateBarAfter(current[channel] ?? emptyBar(), peak, ticksPerDraw));
         const changed = next.length !== current.length || next.some((bar, channel) => barChanged(current[channel], bar));
         return changed ? next : current;
       });
-    }, 1000 / UPDATE_HZ);
+    }, (1000 * ticksPerDraw) / UPDATE_HZ);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [ticksPerDraw]);
 
   return bars;
 }

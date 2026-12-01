@@ -4,87 +4,31 @@
 
 namespace
 {
-    // Blue, with a red child one point square in the bottom right corner
-    struct PaintedEditor : juce::Component
-    {
-        struct Corner : juce::Component
-        {
-            void paint (juce::Graphics& g) override   { g.fillAll (juce::Colours::red); }
-        };
-
-        PaintedEditor()
-        {
-            setOpaque (true);
-            addAndMakeVisible (corner);
-            setSize (440, 312);
-        }
-
-        void paint (juce::Graphics& g) override   { g.fillAll (juce::Colours::blue); }
-        void resized() override                   { corner.setBounds (getLocalBounds().removeFromBottom (1).removeFromRight (1)); }
-
-        Corner corner;
-    };
-
-    // As a web view: nothing JUCE paints, and a picture of its own
-    struct SourceEditor : juce::Component, Screenshot::Source
-    {
-        void takeScreenshot (Screenshot::ImageCallback done) override   { done (picture); }
-
-        juce::Image picture;
-    };
-
     struct ScreenshotFixture
     {
         ScreenshotFixture()    { folder.createDirectory(); }
         ~ScreenshotFixture()   { folder.deleteRecursively(); }
 
-        juce::Image pictureOf (juce::Component& editor)
-        {
-            juce::Image picture;
-            Screenshot::of (editor, [&] (const juce::Image& taken) { picture = taken; });
-            return picture;
-        }
-
         juce::ScopedJuceInitialiser_GUI juceInitialiser;
         juce::File folder { juce::File::createTempFile ("screenshots") };
     };
+
+    // Blue, with its last pixel red
+    juce::Image bluePicture()
+    {
+        juce::Image picture (juce::Image::RGB, 880, 624, false);
+        juce::Graphics (picture).fillAll (juce::Colours::blue);
+        picture.setPixelAt (879, 623, juce::Colours::red);
+        return picture;
+    }
 }
 
 //==============================================================================
-TEST_CASE_METHOD (ScreenshotFixture, "A screenshot is the editor's exact bounds at twice its size", "[screenshot][ui]")
-{
-    PaintedEditor editor;
-    const auto picture = pictureOf (editor);
-
-    REQUIRE (picture.getWidth() == 880);
-    REQUIRE (picture.getHeight() == 624);
-
-    CHECK (picture.getPixelAt (0, 0) == juce::Colours::blue);
-    CHECK (picture.getPixelAt (877, 621) == juce::Colours::blue);
-
-    // The last point of the editor is the last two pixels each way
-    CHECK (picture.getPixelAt (878, 622) == juce::Colours::red);
-    CHECK (picture.getPixelAt (879, 623) == juce::Colours::red);
-}
-
-TEST_CASE_METHOD (ScreenshotFixture, "An editor that takes its own screenshot isn't painted", "[screenshot][ui]")
-{
-    SourceEditor editor;
-    editor.setSize (440, 312);
-    editor.picture = juce::Image (juce::Image::RGB, 660, 468, true);
-
-    const auto picture = pictureOf (editor);
-
-    CHECK (picture.getWidth() == 660);
-    CHECK (picture.getHeight() == 468);
-}
-
 TEST_CASE_METHOD (ScreenshotFixture, "A screenshot is saved as a PNG of the same size", "[screenshot][ui]")
 {
-    PaintedEditor editor;
     const auto file = folder.getChildFile ("Acme.png");
 
-    REQUIRE (Screenshot::writePng (pictureOf (editor), file).wasOk());
+    REQUIRE (Screenshot::writePng (bluePicture(), file).wasOk());
 
     const auto saved = juce::PNGImageFormat::loadFrom (file);
     CHECK (saved.getWidth() == 880);
@@ -99,10 +43,9 @@ TEST_CASE_METHOD (ScreenshotFixture, "A screenshot that can't be taken or saved 
 {
     SECTION ("No picture")
     {
-        SourceEditor editor;
         const auto file = folder.getChildFile ("Acme.png");
 
-        const auto result = Screenshot::writePng (pictureOf (editor), file);
+        const auto result = Screenshot::writePng (juce::Image(), file);
 
         CHECK (result.getErrorMessage() == "The screenshot couldn't be taken.");
         CHECK_FALSE (file.exists());

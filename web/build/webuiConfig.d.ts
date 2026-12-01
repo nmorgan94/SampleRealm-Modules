@@ -10,7 +10,7 @@ interface LocalEnginePlugin {
 export interface WebuiConfigOptions<VitePlugin> {
   // `plugin` or `demo`, from --mode
   mode: string;
-  // The plugin's webui/ folder
+  // The plugin's ui/ folder
   webuiDir: string;
   // React and Tailwind, from the plugin's own install
   plugins: VitePlugin[];

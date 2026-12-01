@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include "EditorFixtures.h"
 #include "StubPlugin.h"
 
 using Catch::Matchers::WithinAbs;
@@ -87,7 +86,7 @@ TEST_CASE ("A toggle is on or off, whatever the host sends", "[parameters]")
     CHECK_THAT (muteParameter.getValue(), WithinAbs (0.0, 1.0e-6));
 }
 
-TEST_CASE ("A choice reads its names in any case, then numbers, from the host and from its knob", "[parameters]")
+TEST_CASE ("A choice reads its names in any case, then numbers", "[parameters]")
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     StubPlugin::SilentProcessor host;
@@ -97,23 +96,6 @@ TEST_CASE ("A choice reads its names in any case, then numbers, from the host an
     CHECK_THAT (shapeParameter.getValueForText (" square "), WithinAbs (1.0, 1.0e-6));
     CHECK_THAT (shapeParameter.getValueForText ("SINE"), WithinAbs (0.0, 1.0e-6));
     CHECK_THAT (shapeParameter.getValueForText ("1"), WithinAbs (0.5, 1.0e-6));
-
-    LabeledSlider control;
-    juce::AudioProcessorValueTreeState::SliderAttachment attachment { apvts, "shape", control.getSlider() };
-    control.getSlider().textFromValueFunction = [] (double value) { return juce::StringArray { "SINE", "SAW", "SQUARE" }[juce::roundToInt (value)]; };
-    auto& label = *EditorFixtures::descendantsOf<juce::Label> (control).front();
-
-    // As if typed: the label's editor needs it on screen
-    label.setText ("Sine", juce::sendNotificationSync);
-    CHECK_THAT (shapeParameter.getValue(), WithinAbs (0.0, 1.0e-6));
-
-    label.setText ("square", juce::sendNotificationSync);
-    CHECK_THAT (shapeParameter.getValue(), WithinAbs (1.0, 1.0e-6));
-    CHECK (label.getText() == "SQUARE");
-
-    // Read as 0, which isn't its own name
-    label.setText ("nothing", juce::sendNotificationSync);
-    CHECK_THAT (shapeParameter.getValue(), WithinAbs (1.0, 1.0e-6));
 }
 
 TEST_CASE ("A real parameter can take value text of the plugin's own, and the rest keep theirs", "[parameters]")

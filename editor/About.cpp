@@ -1,6 +1,4 @@
 #include "About.h"
-#include <samplerealm/BuildCommit.h>
-#include <samplerealm/BuildType.h>
 
 namespace About
 {
@@ -10,14 +8,5 @@ namespace About
         const juce::PluginHostType host;
 
         return host.type == juce::PluginHostType::UnknownHost ? format : format + " in " + host.getHostDescription();
-    }
-
-    juce::String text (const juce::AudioProcessor& processor)
-    {
-        return juce::StringArray { "Version " JucePlugin_VersionString,
-                                   juce::String (BuildType::name) + " build",
-                                   "Commit " + juce::String (buildCommit),
-                                   running (processor),
-                                   "Native UI" }.joinIntoString ("\n");
     }
 }

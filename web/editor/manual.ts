@@ -1,4 +1,4 @@
-// Mirrors Manual::parse in editor/Manual.cpp
+// Reads a plugin's Assets/Manual.md
 export type BlockKind = 'heading' | 'subheading' | 'bullet' | 'paragraph';
 export interface Block {
   kind: BlockKind;

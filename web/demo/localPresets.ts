@@ -1,18 +1,10 @@
 // editor/PresetManager.cpp's rules, with user presets in the browser instead of files
 import { isSamePreset, listenerSet, type PresetBackend, type PresetEntry, type PresetStatus } from '../backend.ts';
+import type { KeyValueStorage } from '../browserStorage.ts';
 
 // S is the plugin's own state, stored beside the entry's fields
 type StoredPreset<S> = PresetEntry & S;
-export type PresetStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
-// The page's own storage. Undefined where it's blocked, which throws on access, and under Node
-export function browserStorage(): PresetStorage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+export type PresetStorage = KeyValueStorage;
 
 const INIT: PresetEntry = { name: 'Init', category: '', isFactory: true };
 

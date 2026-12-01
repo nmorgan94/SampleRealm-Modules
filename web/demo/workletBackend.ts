@@ -1,5 +1,6 @@
 import { listenerSet, paramLookup, type Level, type PluginBackend, type UiInfo } from '../backend.ts';
-import { browserStorage, localPresets, xmlTags, type PresetStorage } from './localPresets.ts';
+import { browserStorage } from '../browserStorage.ts';
+import { localPresets, xmlTags, type PresetStorage } from './localPresets.ts';
 
 // The node's port, so tests can stand in for it
 export type EnginePort = Pick<MessagePort, 'postMessage'> & { onmessage: ((e: MessageEvent) => void) | null };

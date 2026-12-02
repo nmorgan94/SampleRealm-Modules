@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barChanged, CLIP_HOLD_TICKS, emptyBar, FLOOR_DB, isClipping, updateBar, UPDATE_HZ, type Bar } from '../../web/editor/meter.ts';
+import { CLIP_HOLD_TICKS, emptyBar, FLOOR_DB, isAtRest, isClipping, isOnScale, updateBar, UPDATE_HZ, type Bar } from '../../web/editor/meter.ts';
 
 const near = (actual: number, expected: number, tolerance: number) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not within ${tolerance} of ${expected}`);
@@ -27,7 +27,23 @@ test('bars rise at once and fall smoothly', () => {
   // Then it settles on the floor and stops asking for repaints
   bar = tick(bar, 0, 10 * UPDATE_HZ);
   assert.equal(bar.levelDb, FLOOR_DB);
-  assert.equal(barChanged(bar, updateBar(bar, 0)), false);
+  assert.deepEqual(updateBar(bar, 0), bar);
+});
+
+test('a bar is at rest once it has fallen to the floor and its clip light is out, and silence keeps it there', () => {
+  assert.ok(isAtRest(emptyBar()));
+  assert.ok(!isAtRest(tick(emptyBar(), 0.5)));
+  // -90 dB is under the scale's floor, so it wakes nothing
+  assert.ok(!isOnScale(0));
+  assert.ok(!isOnScale(0.00003));
+  assert.ok(isOnScale(0.01));
+
+  const clipped = tick(tick(emptyBar(), 2), 0, CLIP_HOLD_TICKS - 1);
+  assert.ok(!isAtRest(clipped));
+
+  const fallen = tick(clipped, 0, 3 * UPDATE_HZ);
+  assert.ok(isAtRest(fallen));
+  assert.deepEqual(tick(fallen, 0), fallen);
 });
 
 test('the clip light holds after going over 0 dB', () => {
@@ -43,8 +59,6 @@ test('the clip light holds after going over 0 dB', () => {
     assert.equal(isClipping(bar), true);
     assert.ok(bar.levelDb < 0, 'even an infinite peak falls away');
 
-    const next = updateBar(bar, 0);
-    assert.equal(barChanged(bar, next), true, 'the light going out needs a repaint');
-    assert.equal(isClipping(next), false);
+    assert.equal(isClipping(updateBar(bar, 0)), false);
   }
 });

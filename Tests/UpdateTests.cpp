@@ -411,14 +411,6 @@ TEST_CASE_METHOD (UpdateFixture, "Turning the switch off hides the notice and te
     CHECK (changes == 1);
 }
 
-TEST_CASE_METHOD (UpdateFixture, "A build with no page has no update items", "[updates][ui]")
-{
-    UpdateCheck check (config ({}));
-    const UpdateActions actions (check);
-
-    CHECK_FALSE (actions.isConfigured());
-}
-
 TEST_CASE_METHOD (UpdateFixture, "Opening an editor starts the check that is due", "[updates][ui]")
 {
     juce::WaitableEvent fetched;

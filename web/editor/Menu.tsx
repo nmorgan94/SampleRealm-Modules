@@ -1,9 +1,10 @@
 // Mirrors juce::PopupMenu as LookAndFeel_V4 draws it
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { areaInEditor, useEditorRoot } from './editorRoot.ts';
 import { juceHeight } from './fonts.ts';
 import type { Rect } from './layout.ts';
+import { isChoice, isMenuKey, nextChoice, scrollTopShowing } from './menuKeys.ts';
 
 export type MenuItem =
   | { kind: 'header'; label: string }
@@ -16,9 +17,8 @@ const ITEM_HEIGHT = 17;
 const SEPARATOR_HEIGHT = 10;
 const BORDER = 2;
 
-// A plugin's stylesheet may give the menu colours of its own: --color-menu, -menu-header, -menu-highlight and -menu-highlight-text
+// A plugin's stylesheet may give the menu colours of its own: --color-menu, -menu-outline, -menu-header, -menu-highlight and -menu-highlight-text, and --radius-menu for its corners
 const HIGHLIGHTED = 'bg-[color:var(--color-menu-highlight,var(--color-thumb))] text-[color:var(--color-menu-highlight-text,var(--color-fg))]';
-const HOVERED = 'hover:bg-[color:var(--color-menu-highlight,var(--color-thumb))] hover:text-[color:var(--color-menu-highlight-text,var(--color-fg))]';
 
 // Where a list goes, and where it goes instead when there's no room to the right
 type Placement = { left: number; top: number; leftIfNoRoom: number };
@@ -39,11 +39,76 @@ function Arrow() {
   );
 }
 
-function MenuList({ items, placement, onClose }: { items: MenuItem[]; placement: Placement; onClose(): void }) {
+interface MenuListProps {
+  items: MenuItem[];
+  placement: Placement;
+  onClose(): void;
+  // A submenu's: closes it, leaving its parent open
+  onBack?: () => void;
+  // Opened by a key, so its first row is lit
+  lit?: boolean;
+}
+
+function MenuList({ items, placement, onClose, onBack, lit = false }: MenuListProps) {
   const list = useRef<HTMLDivElement>(null);
   const rows = useRef<(HTMLDivElement | null)[]>([]);
   const [box, setBox] = useState<Rect | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  // The row the keys are on, which the pointer moves too
+  const [active, setActive] = useState(() => (lit ? nextChoice(items, null, 1) : null));
+  const openedByKey = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+
+  const choose = (index: number, byKey: boolean) => {
+    const item = items[index];
+    if (!isChoice(item)) return;
+
+    if (item?.kind === 'submenu') {
+      openedByKey.current = byKey;
+      setOpen(byKey || open !== index ? index : null);
+    } else if (item?.kind === 'item') {
+      onClose();
+      item.onSelect?.();
+    }
+  };
+
+  // As juce::PopupMenu's keys, for the innermost list. Heard before the control the menu opened from, which may have keys of its own
+  useEffect(() => {
+    if (open !== null) return;
+
+    const onKey = (e: KeyboardEvent) => {
+      if (!isMenuKey(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') moveTo(nextChoice(items, active, e.key === 'ArrowDown' ? 1 : -1));
+      else if (e.key === 'ArrowLeft') onBack?.();
+      else if (active !== null && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[active]?.kind === 'submenu'))) choose(active, true);
+    };
+
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  });
+
+  // Scrolls the list alone, never the editor around it
+  const moveTo = (index: number | null) => {
+    const element = list.current;
+    const row = index === null ? null : rows.current[index];
+    if (element && row) element.scrollTop = scrollTopShowing(row.offsetTop, row.offsetHeight, element.scrollTop, element.clientHeight);
+    setActive(index);
+  };
+
+  // Rows that scroll under a pointer at rest don't count
+  const pointerMoved = (e: ReactPointerEvent) => pointer.current?.x !== e.clientX || pointer.current.y !== e.clientY;
+
+  const pointAt = (e: ReactPointerEvent, index: number) => {
+    if (e.pointerType === 'touch' || !pointerMoved(e)) return;
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (active === index) return;
+    openedByKey.current = false;
+    setOpen(items[index]?.kind === 'submenu' ? index : null);
+    setActive(isChoice(items[index]) ? index : null);
+  };
 
   // Kept inside the editor, as JUCE keeps menus on screen
   useLayoutEffect(() => {
@@ -74,8 +139,10 @@ function MenuList({ items, placement, onClose }: { items: MenuItem[]; placement:
       <div
         ref={list}
         role="menu"
-        className="absolute z-41 border border-fg/60 bg-[color:var(--color-menu,var(--color-background))] whitespace-nowrap text-fg shadow-lg"
+        // Scrolls where it's taller than the editor, as a JUCE menu taller than the screen does
+        className="absolute z-41 max-h-full overflow-y-auto rounded-[var(--radius-menu,0px)] border border-[color:var(--color-menu-outline,color-mix(in_oklab,var(--color-fg)_60%,transparent))] bg-[color:var(--color-menu,var(--color-background))] whitespace-nowrap text-fg shadow-lg"
         style={style}
+        onScroll={() => setOpen(null)}
       >
         {items.map((item, index) => {
           if (item.kind === 'separator') {
@@ -95,7 +162,7 @@ function MenuList({ items, placement, onClose }: { items: MenuItem[]; placement:
           }
 
           const disabled = item.kind === 'item' && item.disabled;
-          const highlighted = open === index;
+          const highlighted = open === index || active === index;
 
           return (
             <div
@@ -104,18 +171,12 @@ function MenuList({ items, placement, onClose }: { items: MenuItem[]; placement:
               role="menuitem"
               aria-disabled={disabled}
               aria-haspopup={item.kind === 'submenu'}
-              className={`relative mx-px flex items-center rounded-sm pr-5 ${disabled ? 'text-fg/30' : `cursor-pointer ${HOVERED}`} ${highlighted ? HIGHLIGHTED : ''}`}
+              className={`relative mx-px flex items-center rounded-sm pr-5 ${disabled ? 'text-fg/30' : 'cursor-pointer'} ${highlighted ? HIGHLIGHTED : ''}`}
               style={{ height: ITEM_HEIGHT, paddingLeft: ITEM_HEIGHT }}
-              onPointerEnter={(e) => {
-                if (e.pointerType !== 'touch') setOpen(item.kind === 'submenu' ? index : null);
-              }}
-              onClick={() => {
-                if (item.kind === 'submenu') setOpen(highlighted ? null : index);
-                else if (!disabled) {
-                  onClose();
-                  item.onSelect?.();
-                }
-              }}
+              onPointerEnter={(e) => pointAt(e, index)}
+              onPointerMove={(e) => pointAt(e, index)}
+              onPointerLeave={(e) => pointerMoved(e) && setActive(null)}
+              onClick={() => choose(index, false)}
             >
               {item.ticked && <Tick />}
               {item.label}
@@ -128,8 +189,13 @@ function MenuList({ items, placement, onClose }: { items: MenuItem[]; placement:
         <MenuList
           key={open}
           items={submenu.items}
-          placement={{ left: box.left + box.width, top: box.top + row.offsetTop - BORDER, leftIfNoRoom: box.left }}
+          placement={{ left: box.left + box.width, top: box.top + row.offsetTop - (list.current?.scrollTop ?? 0) - BORDER, leftIfNoRoom: box.left }}
           onClose={onClose}
+          onBack={() => {
+            setActive(open);
+            setOpen(null);
+          }}
+          lit={openedByKey.current}
         />
       )}
     </>

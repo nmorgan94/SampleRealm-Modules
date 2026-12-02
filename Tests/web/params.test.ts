@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ParamInfo } from '../../web/backend.ts';
-import { clamp01, formatValue, fromProportion, parseValue, rangeFromProportion, snap, toProportion } from '../../web/editor/params.ts';
+import { clamp01, formatValue, fromProportion, nudged, parseValue, rangeFromProportion, snap, toProportion } from '../../web/editor/params.ts';
 
 const gain: ParamInfo = {
   id: 'gain', name: 'Gain', kind: 'real', min: -60, max: 6, defaultValue: 0, step: 0.1, skew: 1, unit: 'dB', choices: [],
@@ -62,6 +62,16 @@ test('positions past either end clamp to the range', () => {
   assert.equal(clamp01(-0.2), 0);
   assert.equal(clamp01(1.2), 1);
   assert.equal(clamp01(NaN), 0);
+});
+
+test('a nudge moves by part of the travel, by a step at least, and stops at the ends', () => {
+  assert.equal(nudged(gain, 0, 0.15), 6);
+  assert.equal(nudged(gain, -30, -0.15), -39.9);
+  assert.equal(nudged(gain, -30, 0.0001), -29.9);
+  assert.equal(nudged(voices, 4, 0.01), 5);
+  assert.equal(nudged(voices, 4, -0.01), 3);
+  assert.equal(nudged(shape, 2, 0.15), 2);
+  assert.equal(nudged(gain, -30, 0), -30);
 });
 
 test('a position maps to the range unsnapped, or snapped to the step as a knob moves', () => {

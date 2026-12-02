@@ -6,6 +6,14 @@ export const clamp01 = (value: number) => (value >= 1 ? 1 : value > 0 ? value : 
 // As a JUCE slider moves: snapped to the step
 export const fromProportion = (param: ParamInfo, proportion: number) => snap(param, rangeFromProportion(param, proportion));
 
+// A value moved by part of the knob's travel, and by a step at least, as juce::Slider's mouse wheel moves it
+export const nudged = (param: ParamInfo, value: number, proportion: number) => {
+  const next = fromProportion(param, toProportion(param, value) + proportion);
+  if (next !== value || proportion === 0) return next;
+  const step = param.kind === 'real' ? param.step : 1;
+  return snap(param, value + Math.sign(proportion) * step);
+};
+
 // NormalisableRange::convertFrom0to1, which doesn't snap
 export const rangeFromProportion = (param: ParamInfo, proportion: number) => {
   const p = clamp01(proportion);

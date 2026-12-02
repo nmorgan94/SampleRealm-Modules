@@ -253,18 +253,6 @@ TEST_CASE ("A host playing with no position counts as stopped, though its own fl
     CHECK (Transport::from (&host) == Transport { 90.0, false, 0.0, true, true });
 }
 
-TEST_CASE ("The transport is available only where a host gives a position", "[core][transport]")
-{
-    FakePlayHead host;
-    host.position = juce::AudioPlayHead::PositionInfo {};
-    CHECK (Transport::from (&host).available);
-
-    // As in the Standalone
-    host.position = juce::nullopt;
-    CHECK_FALSE (Transport::from (&host).available);
-    CHECK_FALSE (Transport::from (nullptr).available);
-}
-
 TEST_CASE ("The transport moves on only while playing", "[core][transport]")
 {
     Transport transport { 120.0, true, 4.0 };

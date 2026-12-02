@@ -113,13 +113,21 @@ function startDrawing({ canvas, gl, pixelRatio, program, uniforms, onChange, fra
 
   const startedAt = performance.now();
   let frame = 0;
+  let timer = 0;
   let drawing = false;
   let started = false;
   let drawnAt = -Infinity;
 
+  // Only when one is due: every frame asked for updates the whole page
+  const askForFrame = () => {
+    const wait = drawnAt + 1000 / framesPerSecond - EARLY_MS - performance.now();
+    if (wait <= 1) frame = requestAnimationFrame(draw);
+    else timer = window.setTimeout(() => (frame = requestAnimationFrame(draw)), wait);
+  };
+
   const draw = (now: number) => {
     if (now - drawnAt < 1000 / framesPerSecond - EARLY_MS) {
-      frame = requestAnimationFrame(draw);
+      askForFrame();
       return;
     }
 
@@ -137,7 +145,7 @@ function startDrawing({ canvas, gl, pixelRatio, program, uniforms, onChange, fra
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // The browser stops calling while the page is hidden
-    if (drawing) frame = requestAnimationFrame(draw);
+    if (drawing) askForFrame();
   };
 
   const wake = () => {
@@ -151,6 +159,7 @@ function startDrawing({ canvas, gl, pixelRatio, program, uniforms, onChange, fra
 
   return () => {
     stopListening();
+    window.clearTimeout(timer);
     cancelAnimationFrame(frame);
   };
 }

@@ -1,5 +1,6 @@
 // Opens a plugin's Audio Unit editors as a host would, above every other app's windows, for measure.sh.
 // usage: editor-host <type> <subtype> <manufacturer> <editors> [audio]
+// With audio an effect is fed a tone and an instrument is played notes, neither heard.
 // Twenty seconds after the last editor opens it prints one line: how many windows the system counts as
 // visible and how many pages drew. It runs until it's killed.
 import AVFoundation
@@ -45,6 +46,31 @@ func toneSource() -> AVAudioSourceNode {
     }
 }
 
+// An instrument is played instead: 16ths at 174 bpm, loud and soft by turns
+let noteSeconds = 60.0 / 174 / 4
+var noteTimer: DispatchSourceTimer?
+
+@MainActor func playNotes() {
+    let senders = units.compactMap { $0.auAudioUnit.scheduleMIDIEventBlock }
+    if senders.count != units.count {
+        print("Not a valid measurement: \(units.count - senders.count) of \(units.count) instruments take no notes, so would be measured silent.")
+        exit(1)
+    }
+    var count = 0
+    let timer = DispatchSource.makeTimerSource(queue: .main)
+    timer.schedule(deadline: .now(), repeating: noteSeconds)
+    timer.setEventHandler {
+        let velocity: UInt8 = count % 4 == 0 ? 120 : 70
+        count += 1
+        for send in senders {
+            send(AUEventSampleTimeImmediate, 0, 3, [0x80, 36, 0])
+            send(AUEventSampleTimeImmediate, 0, 3, [0x90, 36, velocity])
+        }
+    }
+    timer.resume()
+    noteTimer = timer
+}
+
 var units: [AVAudioUnit] = []
 var windows: [NSWindow] = []
 let started = Date()
@@ -79,6 +105,9 @@ func hasPicture(_ image: NSImage) -> Bool {
     return colours.count >= 8
 }
 
+// A full-size picture of each page would stay in the memory measure.sh reads afterwards
+let snapshotWidth = 240
+
 @MainActor func report() {
     let visible = windows.filter { $0.occlusionState.contains(.visible) }.count
     let pages = windows.compactMap { $0.contentView.flatMap { webView(in: $0) } }
@@ -92,8 +121,11 @@ func hasPicture(_ image: NSImage) -> Bool {
 
     if pages.isEmpty { finish(); return }
 
+    let small = WKSnapshotConfiguration()
+    small.snapshotWidth = NSNumber(value: snapshotWidth)
+
     for page in pages {
-        page.takeSnapshot(with: nil) { image, _ in
+        page.takeSnapshot(with: small) { image, _ in
             if let image, hasPicture(image) { drawn += 1 }
             answered += 1
             if answered == pages.count { finish() }
@@ -129,6 +161,7 @@ for index in 0 ..< editorCount {
                     guard windows.count == editorCount else { return }
 
                     if withAudio { do { try engine.start() } catch { print("audio failed: \(error)"); exit(1) } }
+                    if withAudio && !isEffect { playNotes() }
                     print(String(format: "opened in %.2f s", Date().timeIntervalSince(started)))
                     fflush(stdout)
                     NSApp.activate(ignoringOtherApps: true)

@@ -77,6 +77,8 @@ tools/editor-host/measure.sh aufx Plgn Cmpy 4 audio   # JUCE-Starter
 
 - It gives CPU as a share of one core, from CPU time used over 20 seconds, and memory, for the host and WebKit together.
 - It fails unless every window counted as visible and every page drew: a covered page is sent nothing, so costs nothing.
+- With `audio` an effect is fed a pulsing tone and an instrument is played 16ths at 174 bpm; neither is heard.
+- Its last words say whether the host was in front: a run in front costs more, so compare like with like, and repeat a run before trusting a difference of a few points.
 - Measure one and four editors, with and without audio, before and after a change to an editor.
 
 ## Using it in a plugin

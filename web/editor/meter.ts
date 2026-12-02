@@ -14,7 +14,12 @@ export const emptyBar = (): Bar => ({ levelDb: FLOOR_DB, clipTicks: 0 });
 
 export const isClipping = (bar: Bar) => bar.clipTicks > 0;
 
+// Nothing left to fall or to hold: silence leaves it as it is
+export const isAtRest = (bar: Bar) => bar.levelDb <= FLOOR_DB && !isClipping(bar);
 const gainToDecibels = (gain: number) => (gain > 0 ? Math.max(FLOOR_DB, 20 * Math.log10(gain)) : FLOOR_DB);
+
+// Loud enough to lift a bar off the bottom of the scale
+export const isOnScale = (peak: number) => gainToDecibels(peak) > FLOOR_DB;
 
 // Takes the peak since the last tick, as linear gain
 export const updateBar = (bar: Bar, peak: number): Bar => {
@@ -30,6 +35,3 @@ export const updateBarAfter = (bar: Bar, peak: number, ticks: number): Bar => {
   for (let skipped = 1; skipped < ticks; skipped++) updated = updateBar(updated, 0);
   return updateBar(updated, peak);
 };
-
-export const barChanged = (before: Bar, after: Bar) =>
-  Math.abs(before.levelDb - after.levelDb) > 1e-6 || isClipping(before) !== isClipping(after);

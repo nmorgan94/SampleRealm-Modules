@@ -5,7 +5,7 @@ import { juceHeight } from './fonts.ts';
 import { useParam } from './hooks.ts';
 import { layOutAboveLabel, layOutBelowLabel, type Rect } from './layout.ts';
 import { useSpring } from './motion.ts';
-import { formatValue, fromProportion, parseValue, snap, toProportion } from './params.ts';
+import { formatValue, fromProportion, nudged, parseValue, snap, toProportion } from './params.ts';
 
 // juce::Slider's defaults
 export const ROTARY_START = 1.2 * Math.PI;
@@ -52,7 +52,26 @@ function RotaryGraphic({ width, height, proportion }: RotaryProps) {
   );
 }
 
-type DragStart = { x: number; y: number; proportion: number };
+// Where the pointer last was, and the knob's position, which may be past an end
+type Drag = { x: number; y: number; proportion: number };
+
+// With Cmd or Ctrl held, a drag moves the knob this much of its usual distance
+const FINE_DRAG = 0.1;
+
+// juce::Slider's mouse wheel: this much of the travel for a notch, which is about this many pixels of scrolling
+const WHEEL_PROPORTION = 0.15;
+const WHEEL_NOTCH_PIXELS = 100;
+const WHEEL_NOTCH_LINES = 3;
+// Scrolling this long after the last is another gesture
+const WHEEL_QUIET_MS = 250;
+
+// The arrow keys' share of the travel, and Page Up and Down's
+const KEY_PROPORTION = 0.01;
+const PAGE_PROPORTION = 0.1;
+const KEY_STEPS: Record<string, number> = {
+  ArrowUp: KEY_PROPORTION, ArrowRight: KEY_PROPORTION, ArrowDown: -KEY_PROPORTION, ArrowLeft: -KEY_PROPORTION,
+  PageUp: PAGE_PROPORTION, PageDown: -PAGE_PROPORTION, Home: -1, End: 1,
+};
 
 // How long the value stays after a move, before the name comes back
 const NAME_DELAY_MS = 600;
@@ -79,6 +98,8 @@ interface LabeledSliderProps {
   namePlacement?: 'below' | 'above';
   nameHeight?: number;
   labelHeight?: number;
+  // The value in place of the name while the mouse is over the knob too
+  valueOnHover?: boolean;
   // As Slider::setMouseDragSensitivity
   pixelsForFullDrag?: number;
   // As Slider::textFromValueFunction, in place of the value and its unit
@@ -100,14 +121,20 @@ export function LabeledSlider({
   namePlacement = 'below',
   nameHeight,
   labelHeight,
+  valueOnHover = false,
   pixelsForFullDrag = PIXELS_FOR_FULL_DRAG,
   valueText,
   parseText = parseValue,
 }: LabeledSliderProps) {
   const { value, set, commit, param } = useParam(backend, id);
-  const drag = useRef<DragStart | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const control = useRef<HTMLDivElement>(null);
   const nameTimer = useRef<number>();
+  // Scrolling not yet worth a step, and the value it has reached while its gesture is open
+  const wheel = useRef<{ notches: number; value?: number; timer?: number }>({ notches: 0 });
+  const editedByKey = useRef(false);
   const [showValue, setShowValue] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [editing, setEditing] = useState(false);
   const proportion = toProportion(param, value);
   const drawnProportion = useSpring(proportion, { immediate: drag.current !== null });
@@ -117,7 +144,14 @@ export function LabeledSlider({
   const layout = namePlacement === 'above' ? layOutBelowLabel(width, height, labelHeight) : layOutAboveLabel(width, height, labelHeight);
   const nameLabel = styleLabel(layout.label, nameHeight);
 
-  useEffect(() => () => clearTimeout(nameTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(nameTimer.current);
+      clearTimeout(wheel.current.timer);
+      if (wheel.current.value !== undefined) backend.endGesture(id);
+    },
+    [backend, id]
+  );
 
   const holdValue = () => {
     clearTimeout(nameTimer.current);
@@ -149,12 +183,63 @@ export function LabeledSlider({
     flashValue();
   };
 
+  // A gesture of its own, showing the value as a drag does
+  const move = (next: number) => {
+    commit(next);
+    flashValue();
+  };
+
+  const endWheel = () => {
+    const { timer, value: moved } = wheel.current;
+    clearTimeout(timer);
+    wheel.current = { notches: 0 };
+    if (moved === undefined) return;
+    backend.endGesture(id);
+    releaseValue();
+  };
+
+  // A trackpad sends many small scrolls: they add up until they're worth a step, and all of them are one gesture
+  const onWheel = useRef<(e: WheelEvent) => void>();
+  onWheel.current = (e) => {
+    e.preventDefault();
+    if (drag.current) return;
+
+    const scroll = wheel.current;
+    scroll.notches -= e.deltaY / (e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? WHEEL_NOTCH_PIXELS : WHEEL_NOTCH_LINES);
+    clearTimeout(scroll.timer);
+    scroll.timer = window.setTimeout(endWheel, WHEEL_QUIET_MS);
+
+    const from = scroll.value ?? value;
+    const travel = scroll.notches * WHEEL_PROPORTION;
+    // A whole notch moves a step at least, as juce::Slider's does
+    const next = Math.abs(scroll.notches) >= 1 ? nudged(param, from, travel) : fromProportion(param, toProportion(param, from) + travel);
+    if (next === from) return;
+
+    if (scroll.value === undefined) {
+      backend.beginGesture(id);
+      holdValue();
+    }
+    scroll.value = next;
+    scroll.notches = 0;
+    set(next);
+  };
+
+  // React's own wheel listener is passive, so the page around the editor would scroll too
+  useEffect(() => {
+    const element = control.current;
+    const listener = (e: WheelEvent) => onWheel.current?.(e);
+    element?.addEventListener('wheel', listener, { passive: false });
+    return () => element?.removeEventListener('wheel', listener);
+  }, []);
+
   return (
     <div className="relative" style={{ width, height }}>
       <div
-        className="absolute cursor-pointer touch-none"
+        ref={control}
+        className="absolute cursor-pointer touch-none rounded-sm outline-none focus-visible:outline-1 focus-visible:outline-solid focus-visible:outline-[color:var(--color-input-focus,var(--color-thumb))]"
         style={layout.control}
         role="slider"
+        tabIndex={0}
         aria-label={param.name}
         aria-valuemin={param.min}
         aria-valuemax={param.max}
@@ -162,20 +247,40 @@ export function LabeledSlider({
         aria-valuetext={text}
         onPointerDown={(e: ReactPointerEvent) => {
           if (e.button !== 0) return;
+          endWheel();
+          // As juce::Slider's Alt+click
+          if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) return move(param.defaultValue);
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, proportion };
           backend.beginGesture(id);
           holdValue();
         }}
         onPointerMove={(e: ReactPointerEvent) => {
-          const start = drag.current;
-          if (!start) return;
-          const moved = e.clientX - start.x - (e.clientY - start.y);
-          const next = fromProportion(param, start.proportion + moved / pixelsForFullDrag);
+          const last = drag.current;
+          if (!last) return;
+          const moved = e.clientX - last.x - (e.clientY - last.y);
+          const travel = (moved * (e.metaKey || e.ctrlKey ? FINE_DRAG : 1)) / pixelsForFullDrag;
+          drag.current = { x: e.clientX, y: e.clientY, proportion: last.proportion + travel };
+          const next = fromProportion(param, drag.current.proportion);
           if (next !== value) set(next);
         }}
         onPointerUp={end}
         onPointerCancel={end}
+        onPointerEnter={() => valueOnHover && setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        onKeyDown={(e) => {
+          // A drag or a scroll has the gesture
+          if (drag.current) return;
+          if (e.key === 'Enter') {
+            editedByKey.current = true;
+            return setEditing(true);
+          }
+          const step = KEY_STEPS[e.key];
+          if (step === undefined) return;
+          e.preventDefault();
+          endWheel();
+          move(nudged(param, value, step));
+        }}
         // As SliderAttachment's setDoubleClickReturnValue
         onDoubleClick={() => commit(param.defaultValue)}
       >
@@ -195,6 +300,8 @@ export function LabeledSlider({
               setEditing(false);
               releaseValue();
             }
+            // Back to the knob the keys came from
+            if ((e.key === 'Enter' || e.key === 'Escape') && editedByKey.current) control.current?.focus();
           }}
         />
       ) : (
@@ -203,10 +310,11 @@ export function LabeledSlider({
           style={nameLabel.style}
           onClick={() => {
             clearTimeout(nameTimer.current);
+            editedByKey.current = false;
             setEditing(true);
           }}
         >
-          {showValue ? text : label}
+          {showValue || hovered ? text : label}
         </div>
       )}
     </div>

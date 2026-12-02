@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseManual } from '../../web/editor/manual.ts';
 
-// The same text and blocks as Tests/ManualTests.cpp
 test('the manual parses headings, bullets and paragraphs', () => {
   const blocks = parseManual('# Title\r\n\r\nSome text\r\nover two lines.\r\n## Section\n- One\n  wrapped\n- Two\n\n#NotAHeading\n');
 

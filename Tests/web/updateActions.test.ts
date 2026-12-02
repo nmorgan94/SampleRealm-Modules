@@ -23,7 +23,6 @@ const select = (items: MenuItem[], label: string) => {
   item.onSelect?.();
 };
 
-// As Tests/UpdateTests.cpp
 test('the menu has the notice only while there is an update, and always the switch', () => {
   const upToDate = updateMenuItems(backendWith({ notice: '', checking: true }).updates);
   assert.deepEqual(labels(upToDate), ['-', 'Check for updates']);

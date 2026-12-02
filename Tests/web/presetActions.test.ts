@@ -8,7 +8,6 @@ import type { Prompt } from '../../web/editor/PromptOverlay.tsx';
 const presetsIn = (storage: PresetStorage) =>
   localPresets<object>({ storageKey: 'test-presets', storage, factory: [], parse: () => ({}), init: {}, capture: () => ({}), apply: () => {} });
 
-// As Tests/PresetTests.cpp
 test('choosing a preset that won\'t load says so, and keeps the current one', async () => {
   const storage = memoryStorage();
   const presets = presetsIn(storage);

@@ -1,4 +1,3 @@
-// The same cases as the layout tests in Tests/LabeledSliderTests.cpp
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { layOutAboveLabel, layOutBelowLabel } from '../../web/editor/layout.ts';

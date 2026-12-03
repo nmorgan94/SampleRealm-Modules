@@ -32,3 +32,17 @@ export function useParam(backend: EditorBackend, id: string) {
 
   return { value, set, commit, param: backend.param(id) };
 }
+
+// The display's scale, which changes as the window moves to another screen
+export function usePixelRatio() {
+  const [pixelRatio, setPixelRatio] = useState(window.devicePixelRatio);
+
+  useEffect(() => {
+    const thisScale = window.matchMedia(`(resolution: ${pixelRatio}dppx)`);
+    const scaleChanged = () => setPixelRatio(window.devicePixelRatio);
+    thisScale.addEventListener('change', scaleChanged);
+    return () => thisScale.removeEventListener('change', scaleChanged);
+  }, [pixelRatio]);
+
+  return pixelRatio;
+}

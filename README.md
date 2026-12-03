@@ -44,7 +44,7 @@ The npm package `@samplerealm/modules`. Imports name the file: `@samplerealm/mod
 | Folder | Holds |
 | --- | --- |
 | `web/backend.ts` | The contract between an editor and what runs it |
-| `web/editor/` | The editor's parts: header, presets, overlays, slider, meter, menu, text button, parameter maths, `useParam`, `motion.ts`, `lowPower.ts` and `ShaderCanvas.tsx` |
+| `web/editor/` | The editor's parts: header, presets, overlays, slider, meter, menu, text button, parameter maths, `useParam`, `usePixelRatio`, `motion.ts`, `lowPower.ts` and `ShaderCanvas.tsx` |
 | `web/plugin/` | `pluginBackend`, the backend inside a WebView |
 | `web/demo/` | The web demo: frame, engine loading, worklet backend, local presets (`processor.js` is imported with `?url`) |
 | `web/build/` | `webuiConfig`, for the plugin's `ui/vite.config.ts` |
@@ -115,7 +115,8 @@ pinned before the folder was renamed):
 - A choice parameter reads a typed name in any case, then a number, from the host and in `parseValue`.
 - `engineAt(path)(channels, rate)` takes a sample rate, or `null` for an engine never prepared.
 - `HeaderBar.tsx` takes a `{ bold, regular }`, for a title in two weights.
-- `LevelMeter.tsx` takes `channels`, the bars shown before the first level.
+- `LevelMeter.tsx` takes `channels`, the bars shown before the first level, and `onPaint`, to paint its bars on a
+  canvas the plugin already draws with the sound.
 - `TestHelpers::process (processor, buffer, message)` plays one MIDI message at the start of the block, for a synth.
 - A `toggle (...)` spec is an `AudioParameterBool`; `notAutomatable (...)` around any spec keeps hosts from automating it.
 - `performanceControl (...)` around a spec, such as pitch bend, marks it played live: give
@@ -158,6 +159,7 @@ As JUCE-Starter. Every build needs Node, and on Windows the WebView2 package.
 - `ShaderCanvas.tsx` draws a fragment shader behind or between the editor's parts. Its `uniforms` returns null
   when nothing changed, and it then draws nothing until `onChange` calls back. Its first answer is its first
   frame. A shader this GPU won't take is logged and not drawn.
+- With a `mesh`, `ShaderCanvas` draws that many vertices with depth, in WebGL 2. A uniform can then be a `DataTexture`.
 - `HeaderBar` adds "Low power UI" to its menu, kept in the page's `localStorage`. With it on, or the system's
   "Reduce motion", springs jump and a `ShaderCanvas` shows its `restingUniforms` as one frame, leaving
   `uniforms` and `onChange` alone. A plugin's own motion asks `useStillUi()`.

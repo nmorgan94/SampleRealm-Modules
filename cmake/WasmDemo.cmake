@@ -12,6 +12,7 @@ include_guard(GLOBAL)
 enable_testing()
 
 include(${CMAKE_CURRENT_LIST_DIR}/Core.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/Patches.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/WebUi.cmake)
 
 function(add_wasm_demo)
@@ -50,13 +51,7 @@ function(add_wasm_demo)
     # Otherwise a reconfigure drops the patch
     set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 
-    # CPM's cache is keyed on the patch's path: named by its content, so JUCE is fetched again
-    # only when the patch changes, not with each commit of this repo
-    set(patchSource "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/patches/juce-wasm.patch")
-    file(SHA256 "${patchSource}" patchHash)
-    string(SUBSTRING "${patchHash}" 0 12 patchHash)
-    set(jucePatch "${CMAKE_BINARY_DIR}/patches/juce-wasm-${patchHash}.patch")
-    configure_file("${patchSource}" "${jucePatch}" COPYONLY)
+    get_package_patch(juce-wasm jucePatch)
 
     # The patch fixes JUCE's wasm support; delete it once JUCE has the fix
     CPMAddPackage(

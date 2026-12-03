@@ -1,0 +1,12 @@
+diff -Nru a/Source/tests/BasicTests.cpp b/Source/tests/BasicTests.cpp
+--- a/Source/tests/BasicTests.cpp
++++ b/Source/tests/BasicTests.cpp
+@@ -367,7 +367,7 @@
+ struct PluginStateTestRestoration   : public PluginTest
+ {
+     PluginStateTestRestoration()
+-        : PluginTest ("Plugin state restoration", 6)
++        : PluginTest ("Plugin state restoration", 6, { Requirements::Thread::messageThread })
+     {
+     }
+

@@ -10,6 +10,8 @@
 
 include_guard(GLOBAL)
 
+include(${CMAKE_CURRENT_LIST_DIR}/Patches.cmake)
+
 # Set to OFF to skip building pluginval entirely (e.g. for a fast CI compile-only job)
 option(ENABLE_PLUGINVAL "Build pluginval and register validation tests" ON)
 
@@ -27,6 +29,16 @@ set(PLUGINVAL_TIMEOUT 1800 CACHE STRING "Seconds before CTest kills a validation
 option(PLUGINVAL_VST3_VALIDATOR "Build pluginval with Steinberg's embedded VST3 validator" OFF)
 
 if(ENABLE_PLUGINVAL)
+    set(pluginvalPatches "")
+
+    # JUCE's AU host can put an old value over the one a state restored, when that state was loaded
+    # off the message thread. The patch moves pluginval's check of restored values onto it;
+    # delete it once JUCE has the fix
+    if(APPLE)
+        get_package_patch(pluginval-state-restoration pluginvalPatch)
+        set(pluginvalPatches PATCHES "${pluginvalPatch}")
+    endif()
+
     CPMAddPackage(
         NAME
           pluginval
@@ -40,6 +52,7 @@ if(ENABLE_PLUGINVAL)
           YES
         OPTIONS
           "PLUGINVAL_VST3_VALIDATOR ${PLUGINVAL_VST3_VALIDATOR}"
+        ${pluginvalPatches}
     )
 
     if(TARGET pluginval)

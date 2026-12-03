@@ -135,7 +135,8 @@ export function LabeledSlider({
   const editedByKey = useRef(false);
   const [showValue, setShowValue] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // What the typing box opened with, while it's open
+  const [openedWith, setOpenedWith] = useState<string | null>(null);
   const proportion = toProportion(param, value);
   const drawnProportion = useSpring(proportion, { immediate: drag.current !== null });
   const suffix = unit ?? param.unit;
@@ -175,8 +176,9 @@ export function LabeledSlider({
     releaseValue();
   };
 
-  const commitText = (typed: string) => {
-    setEditing(false);
+  const closeText = (typed: string) => {
+    setOpenedWith(null);
+    if (typed === openedWith) return releaseValue();
     const parsed = parseText(param, typed);
     // A plugin's own parser may answer outside the range or off the step
     if (parsed !== null && !Number.isNaN(parsed)) commit(snap(param, parsed));
@@ -213,7 +215,11 @@ export function LabeledSlider({
     const travel = scroll.notches * WHEEL_PROPORTION;
     // A whole notch moves a step at least, as juce::Slider's does
     const next = Math.abs(scroll.notches) >= 1 ? nudged(param, from, travel) : fromProportion(param, toProportion(param, from) + travel);
-    if (next === from) return;
+    if (next === from) {
+      // Nothing adds up past an end, so scrolling back moves at once
+      if (from === fromProportion(param, travel > 0 ? 1 : 0)) scroll.notches = 0;
+      return;
+    }
 
     if (scroll.value === undefined) {
       backend.beginGesture(id);
@@ -273,7 +279,7 @@ export function LabeledSlider({
           if (drag.current) return;
           if (e.key === 'Enter') {
             editedByKey.current = true;
-            return setEditing(true);
+            return setOpenedWith(text);
           }
           const step = KEY_STEPS[e.key];
           if (step === undefined) return;
@@ -286,22 +292,20 @@ export function LabeledSlider({
       >
         <Graphic width={layout.control.width} height={layout.control.height} proportion={drawnProportion} value={value} param={param} />
       </div>
-      {editing ? (
+      {openedWith !== null ? (
         <input
           className={`${nameLabel.className} border border-line bg-widget text-fg outline-none`}
           style={nameLabel.style}
           autoFocus
-          defaultValue={text}
+          defaultValue={openedWith}
           onFocus={(e) => e.currentTarget.select()}
-          onBlur={(e) => commitText(e.currentTarget.value)}
+          onBlur={(e) => closeText(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') {
-              setEditing(false);
-              releaseValue();
-            }
+            if (e.key !== 'Enter' && e.key !== 'Escape') return;
+            if (e.key === 'Escape') e.currentTarget.value = openedWith;
+            e.currentTarget.blur();
             // Back to the knob the keys came from
-            if ((e.key === 'Enter' || e.key === 'Escape') && editedByKey.current) control.current?.focus();
+            if (editedByKey.current) control.current?.focus();
           }}
         />
       ) : (
@@ -311,7 +315,7 @@ export function LabeledSlider({
           onClick={() => {
             clearTimeout(nameTimer.current);
             editedByKey.current = false;
-            setEditing(true);
+            setOpenedWith(text);
           }}
         >
           {showValue || hovered ? text : label}

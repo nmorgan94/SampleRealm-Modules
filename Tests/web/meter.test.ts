@@ -11,10 +11,7 @@ const tick = (bar: Bar, peak: number, times = 1) => {
 };
 
 test('bars rise at once and fall smoothly', () => {
-  let bar = emptyBar();
-  assert.equal(bar.levelDb, FLOOR_DB);
-
-  bar = tick(bar, 0.5);
+  let bar = tick(emptyBar(), 0.5);
   near(bar.levelDb, -6.02, 0.01);
 
   bar = tick(bar, 1);

@@ -18,12 +18,12 @@
 #include <editor/editor.h>
 #include <samplerealm/PeakMeter.h>
 
-// Only a plugin with add_plugin_activation has it
+// Only a plugin that links samplerealm::activation has it
 #if JUCE_MODULE_AVAILABLE_activation
  #include <activation/activation.h>
 #endif
 
-// Only a plugin with add_plugin_updates has it
+// Only a plugin that links samplerealm::updates has it
 #if JUCE_MODULE_AVAILABLE_updates
  #include <updates/updates.h>
 #endif

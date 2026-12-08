@@ -3,7 +3,8 @@
 //==============================================================================
 /** The page add_webview_ui builds into the plugin, with the functions and events it calls. */
 class WebViewEditor final : public juce::AudioProcessorEditor,
-                            private juce::Timer
+                            private juce::Timer,
+                            private juce::ComponentListener
 {
 public:
     // As UPDATE_HZ in web/editor/meter.ts
@@ -58,15 +59,21 @@ public:
 
         // Called with the editor's size whenever it changes, for a plugin that keeps it
         std::function<void (int width, int height)> onResized = nullptr;
+
+        // Makes a component of the plugin's own, which the editor keeps at its own size. The page is hidden
+        // while it is visible: JUCE draws nothing over a web view
+        std::function<std::unique_ptr<juce::Component>()> makeOverlay = nullptr;
     };
 
     WebViewEditor (juce::AudioProcessor&, const Plugin&);
+    ~WebViewEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
 
 private:
     void timerCallback() override;
+    void componentVisibilityChanged (juce::Component&) override;
 
     juce::WebBrowserComponent::Options createOptions();
     juce::WebBrowserComponent::Options withPresetFunctions (const juce::WebBrowserComponent::Options&);
@@ -91,6 +98,9 @@ private:
     std::vector<std::unique_ptr<juce::WebSliderRelay>> relays;
     std::unique_ptr<juce::WebBrowserComponent> browser;
     std::vector<std::unique_ptr<juce::WebSliderParameterAttachment>> attachments;
+
+    // After the browser, which it hides
+    std::unique_ptr<juce::Component> overlay;
 
    #if JUCE_MODULE_AVAILABLE_updates
     juce::WebBrowserComponent::Options withUpdateFunctions (const juce::WebBrowserComponent::Options&);

@@ -127,6 +127,17 @@ WebViewEditor::WebViewEditor (juce::AudioProcessor& pluginProcessor, const Plugi
         plugin.meter->reset();
 
     addAndMakeVisible (*browser);
+
+    if (plugin.makeOverlay != nullptr)
+        overlay = plugin.makeOverlay();
+
+    if (overlay != nullptr)
+    {
+        addChildComponent (*overlay);
+        overlay->addComponentListener (this);
+        browser->setVisible (! overlay->isVisible());
+    }
+
     browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
 
     jassert (plugin.width > 0 && plugin.height > 0);
@@ -144,6 +155,22 @@ WebViewEditor::WebViewEditor (juce::AudioProcessor& pluginProcessor, const Plugi
     startTimerHz (ticksPerUpdate * updateHz);
 }
 
+WebViewEditor::~WebViewEditor()
+{
+    if (overlay != nullptr)
+        overlay->removeComponentListener (this);
+}
+
+void WebViewEditor::componentVisibilityChanged (juce::Component&)
+{
+    const auto pageShows = ! overlay->isVisible();
+    browser->setVisible (pageShows);
+
+    // JUCE sends a hidden page nothing, so it starts again with what is true now
+    if (pageShows)
+        browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+}
+
 juce::WebBrowserComponent::Options WebViewEditor::createOptions()
 {
     auto options = juce::WebBrowserComponent::Options{}
@@ -152,6 +179,9 @@ juce::WebBrowserComponent::Options WebViewEditor::createOptions()
                                                     .withUserDataFolder (juce::File::getSpecialLocation (juce::File::tempDirectory))
                                                     .withBackgroundColour (plugin.background))
                        .withNativeIntegrationEnabled()
+                       // JUCE would send a hidden page to a blank one, which pageAboutToLoad refuses, and then
+                       // wait for it without end once the page shows again
+                       .withKeepPageLoadedWhenBrowserIsHidden()
                        .withResourceProvider ([this] (const auto& url) { return getResource (url); });
 
     for (auto& relay : relays)
@@ -488,6 +518,9 @@ void WebViewEditor::paint (juce::Graphics& g)
 void WebViewEditor::resized()
 {
     browser->setBounds (getLocalBounds());
+
+    if (overlay != nullptr)
+        overlay->setBounds (getLocalBounds());
 
     if (plugin.onResized != nullptr)
         plugin.onResized (getWidth(), getHeight());

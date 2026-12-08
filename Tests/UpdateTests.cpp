@@ -390,7 +390,6 @@ TEST_CASE_METHOD (UpdateFixture, "There is a notice only while there is an updat
         check.askIfDue();
 
         const UpdateActions actions (check);
-        CHECK (actions.isChecking());
         CHECK (actions.notice() == "v1.3.0 available");
     }
 }

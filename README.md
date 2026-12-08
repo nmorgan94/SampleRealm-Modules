@@ -22,17 +22,23 @@ removed after commit `bffda6e`: a plugin that still has a native editor stays pi
 
 ### CMake
 
-Each file starts with how to call it.
+A plugin links the modules it uses, as it links JUCE's, and only those are built into it. Each file starts
+with how to use it.
+
+```cmake
+include(${SampleRealm-Modules_SOURCE_DIR}/cmake/SampleRealm.cmake)
+add_plugin_core(${PROJECT_NAME})
+add_webview_ui(${PROJECT_NAME})
+target_link_libraries(${PROJECT_NAME} PRIVATE samplerealm::webview_editor)
+```
 
 | File | Gives |
 | --- | --- |
+| `cmake/SampleRealm.cmake` | `samplerealm::controls`, `samplerealm::editor` (with controls) and `samplerealm::webview_editor` (with the editor), and the two files below |
 | `cmake/Core.cmake` | `add_plugin_core(<target>)`: `<samplerealm/...>` and `buildCommit` |
-| `cmake/Licensing.cmake` | `add_licensing(<plugin target>)`, and `licensing::fixtures` for its tests |
-| `cmake/Controls.cmake` | `add_plugin_controls(<plugin target>)`: `<controls/controls.h>` |
-| `cmake/Editor.cmake` | `add_plugin_editor(<plugin target>)`: `<editor/editor.h>`, with controls |
-| `cmake/Activation.cmake` | `add_plugin_activation(<plugin target>)`: `<activation/activation.h>`, with the editor and licensing |
-| `cmake/Updates.cmake` | `add_plugin_updates(<plugin target>)`: `<updates/updates.h>` |
-| `cmake/WebUi.cmake` | `add_webview_ui(<plugin target>)`: `ui/` built into the plugin, and `<webview_editor/webview_editor.h>` |
+| `cmake/WebUi.cmake` | `add_webview_ui(<plugin target>)`: `ui/` built into the plugin, for `samplerealm::webview_editor` |
+| `cmake/Updates.cmake` | `samplerealm::updates`, reading `UPDATE_URL` |
+| `cmake/Licensing.cmake` | `samplerealm::licensing` and `samplerealm::activation` (with the editor and licensing), reading `LICENCE_KEYS` and `ACTIVATION_URL`, and `licensing::fixtures` for the plugin's tests |
 | `cmake/WasmDemo.cmake` | `add_wasm_demo(SOURCES ...)`: the web demo's engine and page |
 | `cmake/Tests.cmake` | `add_unit_tests(<plugin target>)`: the plugin's `Tests/` with Catch2 and CTest |
 | `cmake/Pluginval.cmake` | `add_pluginval_tests(<plugin target>)`: pluginval on each format |
@@ -153,8 +159,9 @@ pinned before the folder was renamed):
 As JUCE-Starter. Every build needs Node, and on Windows the WebView2 package.
 
 - `juce_add_plugin` takes `NEEDS_WEB_BROWSER TRUE` and `NEEDS_WEBVIEW2 TRUE`, and `add_webview_ui` is called on
-  every build: it defines `JUCE_WEB_BROWSER=1` and `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1` itself.
-- `add_webview_ui` brings in `editor/` and `controls/`: `WebViewEditor` uses their presets and screenshots.
+  every build. `samplerealm::webview_editor` defines `JUCE_WEB_BROWSER=1` and
+  `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1` itself.
+- `samplerealm::webview_editor` brings in `editor/` and `controls/`: `WebViewEditor` uses their presets and screenshots.
 - `useSpring (target)` in `motion.ts` eases a drawn value to its target, and follows it exactly while `immediate`, as during a drag.
 - `ShaderCanvas.tsx` draws a fragment shader behind or between the editor's parts. Its `uniforms` returns null
   when nothing changed, and it then draws nothing until `onChange` calls back. Its first answer is its first
@@ -169,12 +176,14 @@ As JUCE-Starter. Every build needs Node, and on Windows the WebView2 package.
 - Send the page nothing when nothing changed: `WebViewEditor` sends a silent `level` once, and an `onTick` does the same.
 - A page that can't be seen, its window behind others say, tells `WebViewEditor` (`pageVisible`), which then
   sends it nothing and doesn't call `onTick`.
+- `Plugin::makeOverlay` makes a JUCE component of the plugin's own, a licence panel say, which the editor keeps at its
+  own size. The page is hidden while it is visible: JUCE draws nothing over a web view.
 
 ### A plugin without activation
 
-It has no licensing code: it doesn't call `add_plugin_activation`, and leaves out
-`PLUGIN_REQUIRE_ACTIVATION` and `Plugin::activation`. Its page is told the bar never shows. A plugin with activation calls `add_plugin_activation` and includes
-`<activation/activation.h>`.
+It has no licensing code: it doesn't include `cmake/Licensing.cmake`, and leaves out
+`Plugin::activation`. Its page is told the bar never shows. A plugin with activation
+includes `cmake/Licensing.cmake`, links `samplerealm::activation` and includes `<activation/activation.h>`.
 
 ### Update notices
 
@@ -212,6 +221,10 @@ The contract is the website's `docs/update-check.md`. The plugin only tells the 
 ## Rules
 
 - A plugin pins a commit id, never a branch: its cache would keep the branch's first fetch.
+- The `add_licensing`, `add_plugin_activation`, `add_plugin_updates`, `add_plugin_editor` and `add_plugin_controls`
+  helpers are gone. A plugin pinned before that keeps them; one that moves its pin links `samplerealm::` modules instead.
+- A module's settings are compile definitions its cmake file gives whatever links it. `COMPANY_NAME` and
+  `PRODUCT_NAME` that can't name a file fail the build, not the configure.
 - The machine code recipe and the licence format can't change: shipped plugins and issued licences
   depend on them. `Tests/LicenceTests.cpp` holds the known answer.
 - A licence is for one plugin on one machine: the machine code's salt is

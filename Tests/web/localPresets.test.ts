@@ -15,9 +15,10 @@ const parse = (xml: string): State => ({
 
 const preset = (name: string, category: string, gain: number) => presetXml(name, category, { gain });
 
-const factory = [preset('Loud', 'Level', 6), preset('Quiet', 'Level', -12), preset('Dark', 'Colour', -3)];
+const factory = [preset('Quiet', 'Level', -12), preset('Dark', 'Tone', -3), preset('Loud', 'Level', 6)];
 
-const FACTORY_NAMES = ['Dark', 'Loud', 'Quiet'];
+// By name alone, Dark would come first
+const FACTORY_NAMES = ['Loud', 'Quiet', 'Dark'];
 
 const setUp = (storage = memoryStorage()) => {
   let live: Record<string, number> = { ...DEFAULTS };
@@ -111,7 +112,7 @@ test('next and previous wrap, and start from either end after Init', async () =>
   await presets.loadInit();
   await presets.loadPrevious();
   assert.equal(name(), FACTORY_NAMES.at(-1));
-  assert.equal(gain(), -12);
+  assert.equal(gain(), -3);
 });
 
 test('user presets save, rename and delete, and outlast the page', async () => {

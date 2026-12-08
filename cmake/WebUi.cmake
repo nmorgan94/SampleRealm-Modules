@@ -1,8 +1,8 @@
 # A plugin's ui/: what a build of it reads, and the WebView editor's bundle.
 #
-# Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin, for a WebView editor):
-#     include(${SampleRealm-Modules_SOURCE_DIR}/cmake/WebUi.cmake)
+# Usage (from the top-level CMakeLists.txt, AFTER juce_add_plugin and SampleRealm.cmake, for a WebView editor):
 #     add_webview_ui(${PROJECT_NAME})
+#     target_link_libraries(${PROJECT_NAME} PRIVATE samplerealm::webview_editor)
 
 include_guard(GLOBAL)
 
@@ -16,9 +16,12 @@ function(webui_sources uiDir skip inputsVariable installedVariable)
     cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH modulesRepoDir)
 
     file(GLOB_RECURSE inputs CONFIGURE_DEPENDS
-        "${uiDir}/src/*" "${uiDir}/public/*" "${modulesRepoDir}/web/*" "${uiDir}/package*.json" "${uiDir}/vite.config.ts"
-        "${uiDir}/../Assets/*")
+        "${uiDir}/src/*" "${uiDir}/public/*" "${modulesRepoDir}/web/*" "${uiDir}/../Assets/*")
     list(FILTER inputs EXCLUDE REGEX "${skip}")
+
+    # ui/'s own only: node_modules has many of these, and npm removes some
+    file(GLOB ownFiles CONFIGURE_DEPENDS "${uiDir}/*.json" "${uiDir}/*.ts")
+    list(APPEND inputs ${ownFiles})
 
     set(installed "${uiDir}/node_modules/.package-lock.json")
 
@@ -32,7 +35,7 @@ function(webui_sources uiDir skip inputsVariable installedVariable)
     set(${installedVariable} "${installed}" PARENT_SCOPE)
 endfunction()
 
-# Builds ui/'s plugin page into the plugin, with the WebViewEditor that shows it
+# Builds ui/'s plugin page into the plugin, for the WebViewEditor that shows it
 function(add_webview_ui pluginTarget)
     set(uiDir "${CMAKE_CURRENT_SOURCE_DIR}/ui")
     set(webUiZip "${CMAKE_CURRENT_BINARY_DIR}/WebUI.zip")
@@ -53,18 +56,5 @@ function(add_webview_ui pluginTarget)
         NAMESPACE WebUIData
         SOURCES "${webUiZip}")
 
-    # webview_editor is built on the editor module
-    include(${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Editor.cmake)
-
-    if(NOT TARGET webview_editor)
-        cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH modulesRepoDir)
-        juce_add_module("${modulesRepoDir}/webview_editor")
-    endif()
-
-    add_plugin_editor(${pluginTarget})
-
-    # What WebViewEditor needs of JUCE. NEEDS_WEB_BROWSER and NEEDS_WEBVIEW2 stay with juce_add_plugin
-    target_compile_definitions(${pluginTarget} PRIVATE JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
-
-    target_link_libraries(${pluginTarget} PRIVATE ${pluginTarget}_WebUI webview_editor)
+    target_link_libraries(${pluginTarget} PRIVATE ${pluginTarget}_WebUI)
 endfunction()

@@ -38,6 +38,22 @@ namespace licensing
         return key;
     }
 
+    // <keyId>:<publicKey>, as LICENCE_KEYS lists them
+    constexpr std::optional<TrustedKey> trustedKeyFromText (std::string_view text)
+    {
+        constexpr std::size_t keyIdLength = 16;
+
+        if (text.size() <= keyIdLength || text[keyIdLength] != ':')
+            return {};
+
+        const auto publicKey = publicKeyFromHex (text.substr (keyIdLength + 1));
+
+        if (! publicKey.has_value())
+            return {};
+
+        return TrustedKey { text.substr (0, keyIdLength), *publicKey };
+    }
+
     // The only keys a plugin trusts: LICENCE_KEYS when it was configured
     std::span<const TrustedKey> productionKeys();
 }

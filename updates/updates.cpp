@@ -1,9 +1,11 @@
 #include "updates.h"
 
+#include <algorithm>
 #include <utility>
 
-#include <UpdateBuildConfig.h>
+#include <samplerealm/PlainName.h>
 
+#include "Config.cpp"
 #include "VersionOrder.cpp"
 #include "UpdateCheck.cpp"
 #include "UpdateActions.cpp"

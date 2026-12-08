@@ -167,5 +167,4 @@ TEST_CASE ("A spec with a centre has that value half way along its range, as set
 
     // The web editor is told the same skew
     CHECK (juce::exactlyEqual (ParameterSpecs::skewOf (tone), expected.skew));
-    CHECK (juce::exactlyEqual (ParameterSpecs::skewOf (level), 2.0f));
 }

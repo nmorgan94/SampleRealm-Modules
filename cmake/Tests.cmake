@@ -73,9 +73,11 @@ function(add_unit_tests pluginTarget)
         ${pluginTarget}
         Catch2::Catch2WithMain)
 
-    # Not there for a plugin without add_licensing
+    # Not there for a plugin without Licensing.cmake
     if(TARGET licensing::fixtures)
         target_link_libraries(${testTarget} PRIVATE licensing::fixtures)
+        target_compile_definitions(${testTarget} PRIVATE
+            "LICENCE_PRODUCT_NAME=\"$<TARGET_PROPERTY:${pluginTarget},JUCE_PRODUCT_NAME>\"")
     endif()
 
     catch_discover_tests(${testTarget} TEST_PREFIX "${pluginTarget}.unit.")

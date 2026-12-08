@@ -79,6 +79,7 @@ test('a position maps to the range unsnapped, or snapped to the step as a knob m
   assert.ok(Math.abs(rangeFromProportion(gain, 0.13) - -51.42) < 1e-9);
   assert.ok(Math.abs(rangeFromProportion(skewed, 0.5) - -43.5) < 1e-9);
   assert.equal(fromProportion(skewed, 0.5), -43.5);
+  assert.equal(toProportion(skewed, -43.5), 0.5);
   assert.equal(rangeFromProportion(skewed, 0), -60);
 });
 

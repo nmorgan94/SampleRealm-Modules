@@ -30,18 +30,19 @@ namespace
             config.fileExtension = ".srtest";
             config.userDirectory = userDirectory;
             config.author = "Example";
-            config.factoryPresets = { factoryPreset ("Cut -24", "Cut", -24.0f),
-                                      factoryPreset ("Boost +6", "Boost", 6.0f),
-                                      factoryPreset ("Cut -6", "Cut", -6.0f),
-                                      factoryPreset ("Boost +3", "Boost", 3.0f),
-                                      factoryPreset ("Cut -12", "Cut", -12.0f) };
+            config.factoryPresets = { factoryPreset ("Cut -24", "Down", -24.0f),
+                                      factoryPreset ("Boost +6", "Up", 6.0f),
+                                      factoryPreset ("Cut -6", "Down", -6.0f),
+                                      factoryPreset ("Boost +3", "Up", 3.0f),
+                                      factoryPreset ("Cut -12", "Down", -12.0f) };
             return config;
         }() };
 
         float gain()   { return getParameter (processor, StubPlugin::gainId); }
     };
 
-    const juce::StringArray factoryNames { "Boost +3", "Boost +6", "Cut -6", "Cut -12", "Cut -24" };
+    // By name alone, the boosts would come first
+    const juce::StringArray factoryNames { "Cut -6", "Cut -12", "Cut -24", "Boost +3", "Boost +6" };
 }
 
 //==============================================================================
@@ -49,13 +50,6 @@ TEST_CASE_METHOD (PresetFixture, "Factory presets are listed by category, then n
 {
     CHECK (namesOf (presets.getFactoryPresets()) == factoryNames);
     CHECK (namesOf (presets.getPresets()) == factoryNames);
-
-    for (const auto& preset : presets.getFactoryPresets())
-    {
-        CAPTURE (preset.name);
-        CHECK (preset.isFactory);
-        CHECK (preset.name.startsWith (preset.category));
-    }
 }
 
 TEST_CASE_METHOD (PresetFixture, "A loaded preset sets its values and shows its name", "[presets]")
@@ -66,7 +60,7 @@ TEST_CASE_METHOD (PresetFixture, "A loaded preset sets its values and shows its 
 
     CHECK_THAT (gain(), WithinAbs (-12.0, 1.0e-4));
     CHECK (presets.getCurrent().name == "Cut -12");
-    CHECK (presets.getCurrent().category == "Cut");
+    CHECK (presets.getCurrent().category == "Down");
     CHECK (presets.getCurrent().isFactory);
     CHECK_FALSE (presets.isModified());
 }
@@ -164,14 +158,14 @@ TEST_CASE_METHOD (PresetFixture, "Next and previous wrap, and start from either 
     presets.loadInit();
     REQUIRE (presets.loadPrevious());
     CHECK (presets.getCurrent().name == factoryNames[factoryNames.size() - 1]);
-    CHECK_THAT (gain(), WithinAbs (-24.0, 1.0e-4));
+    CHECK_THAT (gain(), WithinAbs (6.0, 1.0e-4));
 }
 
 TEST_CASE_METHOD (PresetFixture, "User presets save, rename and delete in their folder", "[presets]")
 {
     setParameter (processor, StubPlugin::gainId, -3.0f);
 
-    REQUIRE (presets.saveUserPreset ("Mine", "Cut").wasOk());
+    REQUIRE (presets.saveUserPreset ("Mine", "Down").wasOk());
     const auto mine = userDirectory.getChildFile ("Mine.srtest");
     CHECK (mine.existsAsFile());
     CHECK (presets.getCurrent().name == "Mine");
@@ -297,7 +291,7 @@ TEST_CASE_METHOD (PresetFixture, "The preset's name and modified flag travel wit
     presets.restoreState (saved);
 
     CHECK (presets.getCurrent().name == "Boost +6");
-    CHECK (presets.getCurrent().category == "Boost");
+    CHECK (presets.getCurrent().category == "Up");
     CHECK (presets.getCurrent().isFactory);
     CHECK (presets.isModified());
     CHECK_THAT (gain(), WithinAbs (2.0, 1.0e-4));

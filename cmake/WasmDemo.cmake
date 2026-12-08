@@ -25,14 +25,15 @@ function(add_wasm_demo)
     string(REGEX MATCH "\nproject\\(([A-Za-z0-9_-]+)" _ "${pluginCMake}")
     set(pluginName "${CMAKE_MATCH_1}")
 
-    string(REGEX MATCH "juce_add_plugin[^)]*[ \t\r\n]COMPANY_NAME[ \t\r\n]+(\"[^\"]*\"|[^ \t\r\n)]+)" _ "${pluginCMake}")
-    string(REGEX REPLACE "^\"(.*)\"$" "\\1" companyName "${CMAKE_MATCH_1}")
+    # Each is either set at the top of the file or given to juce_add_plugin
+    string(REGEX MATCH "(\nset\\(PLUGIN_COMPANY_NAME|juce_add_plugin[^)]*[ \t\r\n]COMPANY_NAME)[ \t\r\n]+(\"[^\"]*\"|[^ \t\r\n)]+)" _ "${pluginCMake}")
+    string(REGEX REPLACE "^\"(.*)\"$" "\\1" companyName "${CMAKE_MATCH_2}")
 
-    string(REGEX MATCH "juce_add_plugin[^)]*[ \t\r\n]VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)" _ "${pluginCMake}")
-    set(pluginVersion "${CMAKE_MATCH_1}")
+    string(REGEX MATCH "(\nproject\\([A-Za-z0-9_-]+|juce_add_plugin[^)]*)[ \t\r\n]+VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)" _ "${pluginCMake}")
+    set(pluginVersion "${CMAKE_MATCH_2}")
 
     if(NOT pluginName OR NOT companyName OR NOT pluginVersion)
-        message(FATAL_ERROR "No project() name, or juce_add_plugin COMPANY_NAME or VERSION, found in ../CMakeLists.txt")
+        message(FATAL_ERROR "No project() name, company name or version found in ../CMakeLists.txt")
     endif()
 
     if(NOT companyName MATCHES "^[A-Za-z0-9_-]+$")

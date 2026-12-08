@@ -3,11 +3,12 @@
 #include <algorithm>
 #include <string>
 
-#include <LicenceBuildConfig.h>
-
 #include <monocypher.h>
 #include <monocypher-ed25519.h>
 
+#include <samplerealm/PlainName.h>
+
+#include "Config.cpp"
 #include "Base64Url.cpp"
 #include "MachineCode.cpp"
 #include "TrustedKeys.cpp"

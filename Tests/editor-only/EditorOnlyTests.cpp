@@ -3,7 +3,7 @@
 #include <editor/editor.h>
 
 #if JUCE_MODULE_AVAILABLE_licensing || JUCE_MODULE_AVAILABLE_activation
- #error "add_plugin_editor brought in licensing; a plugin without activation must have none"
+ #error "samplerealm::editor brought in licensing; a plugin without activation must have none"
 #endif
 
 #include "../StubPlugin.h"

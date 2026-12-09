@@ -41,7 +41,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE samplerealm::webview_editor)
 | `cmake/Licensing.cmake` | `samplerealm::licensing` and `samplerealm::activation` (with the editor and licensing), reading `LICENCE_KEYS` and `ACTIVATION_URL`, and `licensing::fixtures` for the plugin's tests |
 | `cmake/WasmDemo.cmake` | `add_wasm_demo(SOURCES ...)`: the web demo's engine and page |
 | `cmake/Tests.cmake` | `add_unit_tests(<plugin target>)`: the plugin's `Tests/` with Catch2 and CTest |
-| `cmake/Pluginval.cmake` | `add_pluginval_tests(<plugin target>)`: pluginval on each format |
+| `cmake/Pluginval.cmake` | `add_pluginval_tests(<plugin target>)`: pluginval on each format. The AU only when the plugin has `COPY_PLUGIN_AFTER_BUILD`, as it is validated where it is installed |
 
 ### Web
 

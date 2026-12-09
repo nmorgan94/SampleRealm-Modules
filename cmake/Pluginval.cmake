@@ -95,10 +95,13 @@ function(add_pluginval_tests pluginTarget)
         endif()
 
         if(format STREQUAL "AU")
+            # An AU is validated where the system finds it. The folder is known either way, and without
+            # the copy it would hold whichever build was put there last
+            get_target_property(copied ${pluginTarget} JUCE_COPY_PLUGIN_AFTER_BUILD)
             get_target_property(copyDir ${formatTarget} JUCE_PLUGIN_COPY_DIR)
 
-            if(NOT copyDir)
-                message(WARNING "pluginval: AU test needs COPY_PLUGIN_AFTER_BUILD, skipping that test")
+            if(NOT copied OR NOT copyDir)
+                message(STATUS "pluginval: no AU test, as ${pluginTarget} is built without COPY_PLUGIN_AFTER_BUILD")
                 continue()
             endif()
 

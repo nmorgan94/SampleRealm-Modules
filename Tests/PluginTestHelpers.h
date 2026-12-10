@@ -7,6 +7,10 @@
  #include <updates/updates.h>
 #endif
 
+#if JUCE_MODULE_AVAILABLE_moonbase
+ #include <moonbase/moonbase.h>
+#endif
+
 //==============================================================================
 /** For a plugin's own tests. Its processor gives its parameters as getAPVTS(). */
 namespace TestHelpers
@@ -17,6 +21,18 @@ namespace TestHelpers
    #if JUCE_MODULE_AVAILABLE_updates
     // A plugin's tests never ask the website
     inline const bool updateUrlIgnored = (updates::UpdateCheck::ignoreUpdateUrl(), true);
+   #endif
+
+   #if JUCE_MODULE_AVAILABLE_moonbase
+    // A plugin's tests run licensed, and never ask Moonbase
+    inline const bool licenceOffline = (MoonbaseLicence::stayOffline (true), true);
+
+    // For a test of the gate: a processor made while this lives has no licence
+    struct Unlicensed
+    {
+        Unlicensed() { MoonbaseLicence::stayOffline (false); }
+        ~Unlicensed() { MoonbaseLicence::stayOffline (true); }
+    };
    #endif
 
     // Sets a parameter in its real units (e.g. dB) the way a host would
@@ -118,4 +134,25 @@ namespace TestHelpers
         juce::ScopedJuceInitialiser_GUI juceInitialiser;
         Processor processor;
     };
+
+    // For a synth: the loudest a new one's first channel gets in the blocks from the start of a note
+    template <typename Processor>
+    float peakOfANote()
+    {
+        PreparedProcessor<Processor> fixture;
+        juce::AudioBuffer<float> buffer (2, blockSize);
+
+        buffer.clear();
+        process (fixture.processor, buffer, juce::MidiMessage::noteOn (1, 60, 1.0f));
+        auto peak = buffer.getMagnitude (0, blockSize);
+
+        for (int block = 0; block < 8; ++block)
+        {
+            buffer.clear();
+            process (fixture.processor, buffer);
+            peak = juce::jmax (peak, buffer.getMagnitude (0, blockSize));
+        }
+
+        return peak;
+    }
 }

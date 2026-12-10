@@ -2,6 +2,7 @@
 import { getNativeFunction, getSliderState } from '@juce-framework/webview';
 import { listenerSet, paramLookup, type ActivationBackend, type ActivationStatus, type EditorBackend, type Level, type PluginBackend, type PresetBackend, type PresetEntry, type PresetStatus, type UiInfo, type UpdateBackend, type UpdateStatus } from '../backend.ts';
 import { toProportion } from '../editor/params.ts';
+import { showLicence } from './licence.ts';
 
 // JUCE's type lists only its own initialisation data. presetStatus is there when the plugin has presets, updateStatus when it checks for updates
 type InitialisationData = { uiInfo: string[]; presetStatus?: string[]; activationStatus: string[]; updateStatus?: string[]; running: string[] };
@@ -137,6 +138,7 @@ export function editorBackend(data = initialisationData()): EditorBackend {
     // Its functions exist only where the bar could show
     activation: activation.show ? pluginActivation(activation) : undefined,
     updates: updateStatus ? pluginUpdates(JSON.parse(updateStatus[0]) as UpdateStatus) : undefined,
+    showLicence: showLicence(),
     screenshot: () => error(getNativeFunction('screenshot')()),
     param,
     getValue: (id) => slider(id).getScaledValue(),

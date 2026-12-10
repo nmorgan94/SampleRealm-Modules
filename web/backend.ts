@@ -104,6 +104,8 @@ export interface EditorBackend {
   activation?: ActivationBackend;
   // Only in a plugin built to ask the website for its latest version
   updates?: UpdateBackend;
+  // Only in a plugin licensed by Moonbase: shows its panel in place of the page
+  showLicence?(): void;
   // Only inside a plugin: saves a picture of the editor. Resolves to an error message, or null
   screenshot?(): Promise<string | null>;
   param(id: string): ParamInfo;

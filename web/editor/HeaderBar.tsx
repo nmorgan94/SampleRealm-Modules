@@ -63,8 +63,9 @@ interface HeaderBarProps {
   title: string | HeaderTitle | ((bounds: Rect) => ReactNode);
   width: number;
   layout: HeaderLayout;
-  // With `updates`, the menu has their items, and its button a dot while there is a notice
-  backend: { info: About; running: string; presets: PresetBackend; updates?: UpdateBackend } & ScreenshotBackend;
+  // With `updates`, the menu has their items, and its button a dot while there is a notice. With `showLicence`, a
+  // "Licence" item
+  backend: { info: About; running: string; presets: PresetBackend; updates?: UpdateBackend; showLicence?(): void } & ScreenshotBackend;
   prompt: Prompt;
   showManual(): void;
   meter(bounds: Rect): ReactNode;
@@ -85,6 +86,9 @@ export function HeaderBar({ title, width, layout, backend, prompt, showManual, m
   }, [updates]);
 
   const showMenu = async (button: HTMLElement) => {
+    const { showLicence } = backend;
+    const licence: MenuItem[] = showLicence ? [{ kind: 'item', label: 'Licence', onSelect: showLicence }] : [];
+
     menu.open(button, [
       ...(await actions.menuItems()),
       { kind: 'separator' },
@@ -92,6 +96,7 @@ export function HeaderBar({ title, width, layout, backend, prompt, showManual, m
       { kind: 'item', label: 'About', onSelect: () => prompt.showMessage('About', aboutText(backend.info, backend.running)) },
       ...screenshotMenuItems(backend, prompt),
       ...(ownMenuItems?.() ?? []),
+      ...licence,
       ...lowPowerMenuItems(pageLowPower()),
       ...updateMenuItems(updates),
     ]);

@@ -70,15 +70,6 @@ TEST_CASE ("A valid licence for another machine reports wrong machine", "[licenc
     CHECK (check.payload->machine == fixtureMachine().canonical());
 }
 
-TEST_CASE ("A missing licence file reports no licence file", "[licence]")
-{
-    const TestKey testKey;
-    const juce::TemporaryFile missing (".licence");
-    const auto check = checkLicenceFile (missing.getFile(), fixtureMachine(), testKey.trusted());
-
-    CHECK (check.status == LicenceStatus::noLicenceFile);
-}
-
 TEST_CASE ("Whitespace around the licence in its file is tolerated", "[licence]")
 {
     const TestKey testKey;

@@ -16,6 +16,7 @@ Code shared by every SampleRealm plugin, fetched by each at a pinned commit.
 | `activation/` | JUCE module: what the activation bar's buttons do, on `editor/` and `licensing/` |
 | `updates/` | JUCE module: asks the website for the plugin's latest version, and what the menu's update items do. Needs none of the modules above |
 | `webview_editor/` | JUCE module: `WebViewEditor`, which shows a plugin's `ui/` and is the native side of `web/plugin/pluginBackend.ts` |
+| `moonbase/` | JUCE module: `MoonbaseLicence`, a plugin's [Moonbase](https://moonbase.sh) licence, on Moonbase's own JUCE module and `webview_editor/`. With the panel's logo and font, and SampleRealm's public key |
 
 The editor itself is in `web/editor/`. The native JUCE one (header, overlays, slider, meter, activation bar) was
 removed after commit `bffda6e`: a plugin that still has a native editor stays pinned at or before it.
@@ -39,6 +40,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE samplerealm::webview_editor)
 | `cmake/WebUi.cmake` | `add_webview_ui(<plugin target>)`: `ui/` built into the plugin, for `samplerealm::webview_editor` |
 | `cmake/Updates.cmake` | `samplerealm::updates`, reading `UPDATE_URL` |
 | `cmake/Licensing.cmake` | `samplerealm::licensing` and `samplerealm::activation` (with the editor and licensing), reading `LICENCE_KEYS` and `ACTIVATION_URL`, and `licensing::fixtures` for the plugin's tests |
+| `cmake/Moonbase.cmake` | `add_moonbase_licence(<plugin target> PRODUCT_ID <id> FREE <bool>)`: Moonbase's JUCE module, fetched at a pinned commit, and `samplerealm::moonbase` linked into the plugin |
 | `cmake/WasmDemo.cmake` | `add_wasm_demo(SOURCES ...)`: the web demo's engine and page |
 | `cmake/Tests.cmake` | `add_unit_tests(<plugin target>)`: the plugin's `Tests/` with Catch2 and CTest |
 | `cmake/Pluginval.cmake` | `add_pluginval_tests(<plugin target>)`: pluginval on each format. The AU only when the plugin has `COPY_PLUGIN_AFTER_BUILD`, as it is validated where it is installed |
@@ -102,6 +104,7 @@ pinned before the folder was renamed):
 - To try a change before pushing, make the line `"file:../../SampleRealm-Modules"` and run
   `npm install` in the plugin's `ui/`.
 - `LICENCE_KEYS`, `ACTIVATION_URL` and `UPDATE_URL` are the plugin's environment variables. This repo holds none of them.
+  It does hold SampleRealm's Moonbase address and public key, which are not secrets.
 - Tailwind needs `@source '<path to node_modules>/@samplerealm/modules/web';` in the demo's
   stylesheet and `.../web/editor` in the plugin's.
 - A plugin's web tests run as `node --import @samplerealm/modules/testing/typescript.mjs --test ...`,
@@ -184,6 +187,38 @@ As JUCE-Starter. Every build needs Node, and on Windows the WebView2 package.
 It has no licensing code: it doesn't include `cmake/Licensing.cmake`, and leaves out
 `Plugin::activation`. Its page is told the bar never shows. A plugin with activation
 includes `cmake/Licensing.cmake`, links `samplerealm::activation` and includes `<activation/activation.h>`.
+
+### A plugin licensed through Moonbase
+
+Only its licensed build includes `cmake/Moonbase.cmake`, which `SampleRealm.cmake` leaves out: a build without it
+has no Moonbase code, and neither have this repo's tests. Modulate shows the wiring.
+
+```cmake
+if(PLUGIN_LICENSING STREQUAL "moonbase")
+    include(${SampleRealm-Modules_SOURCE_DIR}/cmake/Moonbase.cmake)
+    add_moonbase_licence(${PROJECT_NAME} PRODUCT_ID example-product FREE TRUE)
+endif()
+```
+
+- The account's address and public key, the offline page, the logo and the colours are SampleRealm's unless
+  `ENDPOINT`, `PUBLIC_KEY`, `OFFLINE_PAGE`, `LOGO` and `COLOURS` say otherwise. None is a secret; the API key never
+  goes in a plugin. The file starts with what each takes.
+- The plugin's code is behind `#if JUCE_MODULE_AVAILABLE_moonbase`, including `<moonbase/moonbase.h>`.
+- The processor owns a `MoonbaseLicence` and calls `prepare`. An instrument calls `process (buffer)` after its own
+  processing, which fades to silence without a licence. An effect gives `prepare` its channels and block size too, and
+  calls `keepInput (buffer, inputChannels)` before its processing and `restoreInput (buffer)` after it: without a
+  licence its input goes on as it came, and the effect keeps running so the two fade.
+- `addTo (plugin)` on the `WebViewEditor::Plugin` gives the editor Moonbase's panel, as `makeOverlay`, and the
+  native function behind the backend's `showLicence` (`web/plugin/licence.ts`), which `HeaderBar` shows as a
+  "Licence" menu item. A plugin without a licence has neither.
+- The plugin is open while Moonbase first reads the stored licence, so a licensed plugin never starts locked.
+- The licence is `license.mb` beside the plugin's presets. It lasts 14 days without Moonbase being reached, and a
+  loaded plugin checks it online at most once a day, as Moonbase bills each check.
+- A plugin that is sold asks for its trial itself only when Moonbase revoked and removed the stored licence, on a
+  computer where a trial has run. A free one offers no trial.
+- A plugin's tests run licensed, with Moonbase never asked and no licence file read: `Tests/PluginTestHelpers.h`
+  calls `MoonbaseLicence::stayOffline (true)`. A processor made while its `Unlicensed` lives has no licence, and
+  `peakOfANote` is for an instrument's test of the gate. A plugin's own test of it is the only test of this module.
 
 ### Update notices
 

@@ -108,6 +108,10 @@ pinned before the folder was renamed):
   stylesheet and `.../web/editor` in the plugin's.
 - A plugin's web tests run as `node --import @samplerealm/modules/testing/typescript.mjs --test ...`,
   because Node won't run TypeScript from `node_modules`.
+- What every plugin tests the same way is a helper here, called in one line from the plugin's test:
+  `parametersMatch`, `onlyMonoOrStereoOut`, `invalidStateIsIgnored`, `sessionReopensAsSaved` and
+  `factoryPresetsSetEveryParameter` in `Tests/PluginTestHelpers.h`, and the last one's twin for the demo in
+  `web/testing/presets.ts`. `Tests/PluginTestHelperTests.cpp` runs them on a stub.
 
 ### A plugin without the header
 

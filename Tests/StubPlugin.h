@@ -13,8 +13,19 @@ namespace StubPlugin
 
     inline const juce::ParameterID gainId { gain.id, versionHint };
 
+    // A preset file as PresetManager writes it
+    inline juce::MemoryBlock presetFile (const juce::String& name, const juce::String& category, float gainValue)
+    {
+        const auto text = "<PRESET name=\"" + name + "\" category=\"" + category + "\" author=\"Example\" formatVersion=\"1\">"
+                          "<Parameters><PARAM id=\"gain\" value=\"" + juce::String (gainValue) + "\"/></Parameters></PRESET>";
+
+        return { text.toRawUTF8(), text.getNumBytesAsUTF8() };
+    }
+
     struct SilentProcessor : juce::AudioProcessor
     {
+        using juce::AudioProcessor::AudioProcessor;
+
         const juce::String getName() const override   { return "Test"; }
         void prepareToPlay (double, int) override {}
         void releaseResources() override {}
@@ -36,9 +47,55 @@ namespace StubPlugin
     class Processor : public SilentProcessor
     {
     public:
+        using SilentProcessor::SilentProcessor;
+
         juce::AudioProcessorValueTreeState& getAPVTS()   { return apvts; }
 
     private:
         juce::AudioProcessorValueTreeState apvts { *this, nullptr, "Parameters", createParameterLayout (all, versionHint) };
+    };
+
+    /** A synth with presets and state, as a plugin has them. */
+    class Synth : public Processor
+    {
+    public:
+        Synth() : Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
+
+        static PresetManager::Config createPresetConfig()
+        {
+            PresetManager::Config config;
+            config.fileExtension = ".srtest";
+            config.userDirectory = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("srtest-no-presets");
+            config.factoryPresets = { presetFile ("Cut -6", "Down", -6.0f), presetFile ("Boost +3", "Up", 3.0f) };
+            return config;
+        }
+
+        PresetManager& getPresetManager()   { return presetManager; }
+
+        bool isBusesLayoutSupported (const BusesLayout& layouts) const override
+        {
+            const auto output = layouts.getMainOutputChannelSet();
+            return output == juce::AudioChannelSet::mono() || output == juce::AudioChannelSet::stereo();
+        }
+
+        void getStateInformation (juce::MemoryBlock& destData) override
+        {
+            auto state = getAPVTS().copyState();
+            presetManager.addPresetInfoTo (state);
+
+            if (const auto xml = state.createXml())
+                copyXmlToBinary (*xml, destData);
+        }
+
+        void setStateInformation (const void* data, int sizeInBytes) override
+        {
+            const auto xml = getXmlFromBinary (data, sizeInBytes);
+
+            if (xml != nullptr && xml->hasTagName (getAPVTS().state.getType()))
+                presetManager.restoreState (juce::ValueTree::fromXml (*xml));
+        }
+
+    private:
+        PresetManager presetManager { getAPVTS(), createPresetConfig() };
     };
 }

@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "PluginTestHelpers.h"
@@ -9,14 +10,6 @@ using Catch::Matchers::WithinAbs;
 
 namespace
 {
-    juce::MemoryBlock factoryPreset (const juce::String& name, const juce::String& category, float gain)
-    {
-        const auto text = "<PRESET name=\"" + name + "\" category=\"" + category + "\" author=\"Example\" formatVersion=\"1\">"
-                          "<Parameters><PARAM id=\"gain\" value=\"" + juce::String (gain) + "\"/></Parameters></PRESET>";
-
-        return { text.toRawUTF8(), text.getNumBytesAsUTF8() };
-    }
-
     // Factory presets given out of order, with user presets in a folder of their own
     struct PresetFixture : PreparedProcessor<StubPlugin::Processor>
     {
@@ -30,11 +23,11 @@ namespace
             config.fileExtension = ".srtest";
             config.userDirectory = userDirectory;
             config.author = "Example";
-            config.factoryPresets = { factoryPreset ("Cut -24", "Down", -24.0f),
-                                      factoryPreset ("Boost +6", "Up", 6.0f),
-                                      factoryPreset ("Cut -6", "Down", -6.0f),
-                                      factoryPreset ("Boost +3", "Up", 3.0f),
-                                      factoryPreset ("Cut -12", "Down", -12.0f) };
+            config.factoryPresets = { StubPlugin::presetFile ("Cut -24", "Down", -24.0f),
+                                      StubPlugin::presetFile ("Boost +6", "Up", 6.0f),
+                                      StubPlugin::presetFile ("Cut -6", "Down", -6.0f),
+                                      StubPlugin::presetFile ("Boost +3", "Up", 3.0f),
+                                      StubPlugin::presetFile ("Cut -12", "Down", -12.0f) };
             return config;
         }() };
 
@@ -281,7 +274,14 @@ TEST_CASE_METHOD (PresetFixture, "State from before presets existed shows Init, 
 
 TEST_CASE_METHOD (PresetFixture, "The preset's name and modified flag travel with the saved state", "[presets][state]")
 {
-    REQUIRE (presets.loadPreset (presets.find ("Boost +6", true).value()));
+    const auto isFactory = GENERATE (true, false);
+    CAPTURE (isFactory);
+
+    if (isFactory)
+        REQUIRE (presets.loadPreset (presets.find ("Boost +6", true).value()));
+    else
+        REQUIRE (presets.saveUserPreset ("Mine", "Up").wasOk());
+
     setParameter (processor, StubPlugin::gainId, 2.0f);
 
     auto saved = processor.getAPVTS().copyState();
@@ -290,9 +290,9 @@ TEST_CASE_METHOD (PresetFixture, "The preset's name and modified flag travel wit
     presets.loadInit();
     presets.restoreState (saved);
 
-    CHECK (presets.getCurrent().name == "Boost +6");
+    CHECK (presets.getCurrent().name == (isFactory ? "Boost +6" : "Mine"));
     CHECK (presets.getCurrent().category == "Up");
-    CHECK (presets.getCurrent().isFactory);
+    CHECK (presets.getCurrent().isFactory == isFactory);
     CHECK (presets.isModified());
     CHECK_THAT (gain(), WithinAbs (2.0, 1.0e-4));
 

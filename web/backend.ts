@@ -77,11 +77,33 @@ export interface ActivationBackend {
   importFile(): Promise<string | null>;
 }
 
+export type UpdateStage = 'asking' | 'ready' | 'downloading' | 'saved' | 'failed';
+
+// The update, as far as its screen has got with it
+export interface UpdateRelease {
+  stage: UpdateStage;
+  version: string;
+  // As written, shown as plain text
+  notes: string;
+  // The website hands out this computer's installer
+  hasInstaller: boolean;
+  // 0 to 1 while downloading. Below 0 while the installer's size isn't known
+  progress: number;
+  // The installer, once saved in Downloads
+  fileName: string;
+  // Where the plugin's page is, as "example.com"
+  site: string;
+  // "Finder" or "Explorer"
+  fileManager: string;
+}
+
 export interface UpdateStatus {
   // "v0.0.2 available", or empty when there is nothing newer
   notice: string;
   // The user's switch
   checking: boolean;
+  // Once the user has opened the update
+  release?: UpdateRelease;
 }
 
 // Mirrors updates/UpdateActions.h
@@ -91,6 +113,12 @@ export interface UpdateBackend {
   // The plugin's page, in the browser
   openPage(): void;
   setChecking(checking: boolean): void;
+  // Asks the website what the update holds. Done once status() has it, if there is an update
+  showRelease(): Promise<void>;
+  download(): void;
+  cancelDownload(): void;
+  // The saved installer, in Finder or Explorer
+  showDownloaded(): void;
 }
 
 export const isSamePreset = (a: PresetEntry, b: PresetEntry) => a.name === b.name && a.isFactory === b.isFactory;

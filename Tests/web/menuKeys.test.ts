@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MenuItem } from '../../web/editor/Menu.tsx';
-import { isMenuKey, nextChoice, scrollTopShowing } from '../../web/editor/menuKeys.ts';
+import { nextChoice, scrollTopShowing } from '../../web/editor/menuKeys.ts';
 
 const items: MenuItem[] = [
   { kind: 'header', label: 'Factory' },
@@ -21,12 +21,6 @@ test('the keys step over headers, separators and disabled items, and go round at
 test('the first key lands on the first row going down, and the last going up', () => {
   assert.equal(nextChoice(items, null, 1), 1);
   assert.equal(nextChoice(items, null, -1), 4);
-});
-
-test('an open menu keeps every key that moves in one, and lets the rest by', () => {
-  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']) assert.equal(isMenuKey(key), true);
-  assert.equal(isMenuKey('Escape'), false);
-  assert.equal(isMenuKey('a'), false);
 });
 
 test('a list scrolls only as far as brings the row into view', () => {

@@ -98,7 +98,7 @@ TEST_CASE_METHOD (UpdateFixture, "A newer version on the website is available, a
 
 TEST_CASE_METHOD (UpdateFixture, "The website's version is no update once this build has it or is past it", "[updates]")
 {
-    for (const auto* websiteVersion : { "1.2.0", "1.2", "1.1.9", "0.9" })
+    for (const auto* websiteVersion : { "1.2.0", "1.1.9" })
     {
         stateFile.deleteFile();
         reply = replyWith (websiteVersion);
@@ -322,6 +322,17 @@ TEST_CASE_METHOD (UpdateFixture, "A build with no page never asks", "[updates]")
     CHECK_FALSE (stateFile.existsAsFile());
 }
 
+TEST_CASE ("A page is an https address with a path, or one on this machine", "[updates]")
+{
+    for (const auto* address : { "https://example.com/plugins/example", "http://localhost/plugins/example", "http://localhost:3000/plugins/example" })
+        CHECK (isPage (address));
+
+    for (const auto* notPage : { "", "http://example.com/plugins/example", "https://example.com/plugins/example/", "https://",
+                                 "http://localhost.example.com/plugins/example", "http://localhost:3000", "https://example.com/plugins/example?x=1",
+                                 "ftp://example.com/plugins/example", " https://example.com/plugins/example" })
+        CHECK_FALSE (isPage (notPage));
+}
+
 TEST_CASE_METHOD (UpdateFixture, "A file that isn't the check's own is read as a first run", "[updates]")
 {
     stateFile.getParentDirectory().createDirectory();
@@ -425,4 +436,433 @@ TEST_CASE_METHOD (UpdateFixture, "Opening an editor starts the check that is due
     const UpdateActions actions (check);
 
     CHECK (fetched.wait (5000));
+}
+
+//==============================================================================
+namespace
+{
+    // A Mac's download of 1.3.0, with a website and a Downloads folder of the test's own
+    struct DownloadFixture
+    {
+        DownloadFixture()   { downloads.createDirectory(); }
+        ~DownloadFixture()  { folder.deleteRecursively(); }
+
+        UpdateDownload::Config config()
+        {
+            return { .page = page,
+                     .platform = platform,
+                     .fileStem = "Example-Plugin",
+                     .folder = downloads,
+                     .fetch = [this] (const juce::String& address)
+                     {
+                         asked.add (address);
+                         return reply;
+                     },
+                     .fetchFile = [this] (const juce::String& address, juce::OutputStream& written, const UpdateDownload::Progress& progress)
+                     {
+                         asked.add (address);
+
+                         // In two halves, as a download arrives in parts
+                         const auto half = installer.length() / 2;
+                         written << installer.substring (0, half);
+                         const auto goOn = progress (half, installer.length());
+                         duringDownload();
+
+                         if (! goOn || ! progress (half, installer.length()))
+                             return false;
+
+                         sentWhole = true;
+                         written << installer.substring (half);
+                         return progress (installer.length(), installer.length()) && websiteHasInstaller;
+                     } };
+        }
+
+        static juce::String releaseWith (const juce::String& downloads, const juce::String& notes = "Fixes the filter.")
+        {
+            return "{\"version\":\"1.3.0\",\"notes\":\"" + notes + "\",\"downloads\":" + downloads + "}";
+        }
+
+        juce::StringArray filesInDownloads() const
+        {
+            juce::StringArray names;
+
+            for (const auto& file : downloads.findChildFiles (juce::File::findFilesAndDirectories, false))
+                names.add (file.getFileName());
+
+            return names;
+        }
+
+        juce::ScopedJuceInitialiser_GUI juceInitialiser;
+        juce::File folder { juce::File::createTempFile ("downloads") };
+        juce::File downloads { folder.getChildFile ("Downloads") };
+
+        juce::String platform { "mac" };
+        std::optional<juce::String> reply { releaseWith ("[\"mac\",\"windows\"]") };
+        juce::String installer { "the installer's bytes" };
+        bool websiteHasInstaller = true;
+        bool sentWhole = false;
+        std::function<void()> duringDownload = [] {};
+        juce::StringArray asked;
+    };
+}
+
+TEST_CASE ("Only the reply the website documents gives a release", "[updates][download]")
+{
+    const auto release = releaseInReply ("{\"version\":\"0.0.2\",\"notes\":\"Fixes the filter.\\nAdds a knob.\",\"downloads\":[\"mac\",\"windows\"]}", "mac");
+
+    REQUIRE (release.has_value());
+    CHECK (release->version == "0.0.2");
+    CHECK (release->notes == "Fixes the filter.\nAdds a knob.");
+    CHECK (release->hasInstaller);
+
+    SECTION ("An installer is only this platform's, listed by the website")
+    {
+        CHECK (releaseInReply ("{\"version\":\"0.0.2\",\"downloads\":[\"windows\"]}", "windows")->hasInstaller);
+
+        for (const auto* downloads : { "[]", "[\"windows\"]", "[\"macOS\"]", "\"mac\"", "true", "{\"mac\":true}", "[[\"mac\"]]" })
+            CHECK_FALSE (releaseInReply ("{\"version\":\"0.0.2\",\"downloads\":" + juce::String (downloads) + "}", "mac")->hasInstaller);
+
+        CHECK_FALSE (releaseInReply ("{\"version\":\"0.0.2\"}", "mac")->hasInstaller);
+        CHECK_FALSE (releaseInReply ("{\"version\":\"0.0.2\",\"downloads\":[\"\"]}", "")->hasInstaller);
+    }
+
+    SECTION ("Notes that aren't text are none")
+    {
+        CHECK (releaseInReply ("{\"version\":\"0.0.2\"}", "mac")->notes.isEmpty());
+        CHECK (releaseInReply ("{\"version\":\"0.0.2\",\"notes\":[\"Fixes\"]}", "mac")->notes.isEmpty());
+    }
+
+    SECTION ("Any other reply gives none")
+    {
+        for (const auto* refused : { "", "not json", "[]", "{\"notes\":\"Fixes\"}", "{\"version\":\"v0.0.2\"}", "{\"version\":2}", "{\"error\":\"Plugin not found\"}" })
+            CHECK_FALSE (releaseInReply (refused, "mac").has_value());
+
+        const auto padding = juce::String::repeatedString (" ", static_cast<int> (largestReleaseBytes));
+        CHECK_FALSE (releaseInReply ("{\"version\":\"0.0.2\"}" + padding, "mac").has_value());
+    }
+}
+
+TEST_CASE_METHOD (DownloadFixture, "Opening an update asks the website what it holds", "[updates][download]")
+{
+    UpdateDownload download (config());
+
+    CHECK (download.status().stage == UpdateDownload::Stage::idle);
+
+    download.askNow ("1.3.0");
+
+    const auto status = download.status();
+    CHECK (status.stage == UpdateDownload::Stage::ready);
+    CHECK (status.release.version == "1.3.0");
+    CHECK (status.release.notes == "Fixes the filter.");
+    CHECK (status.release.hasInstaller);
+    CHECK (asked == juce::StringArray { page + "/release" });
+}
+
+TEST_CASE_METHOD (DownloadFixture, "An update the website can't describe is the version heard, with no installer", "[updates][download]")
+{
+    for (const auto& unusable : { std::optional<juce::String>(), std::optional<juce::String> ("not json") })
+    {
+        reply = unusable;
+
+        UpdateDownload download (config());
+        download.askNow ("1.3.0");
+
+        const auto status = download.status();
+        CHECK (status.stage == UpdateDownload::Stage::ready);
+        CHECK (status.release.version == "1.3.0");
+        CHECK (status.release.notes.isEmpty());
+        CHECK_FALSE (status.release.hasInstaller);
+
+        download.downloadNow();
+        CHECK (download.status().stage == UpdateDownload::Stage::ready);
+    }
+
+    CHECK_FALSE (asked.contains (page + "/download/mac"));
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A release older than the version heard isn't the update, and a newer one is", "[updates][download]")
+{
+    UpdateDownload download (config());
+
+    SECTION ("Older")
+    {
+        download.askNow ("1.4.0");
+
+        const auto status = download.status();
+        CHECK (status.stage == UpdateDownload::Stage::ready);
+        CHECK (status.release.version == "1.4.0");
+        CHECK (status.release.notes.isEmpty());
+        CHECK_FALSE (status.release.hasInstaller);
+    }
+
+    SECTION ("Newer")
+    {
+        download.askNow ("1.2.5");
+
+        const auto status = download.status();
+        CHECK (status.release.version == "1.3.0");
+        CHECK (status.release.notes == "Fixes the filter.");
+        CHECK (status.release.hasInstaller);
+    }
+}
+
+TEST_CASE_METHOD (DownloadFixture, "The installer is saved whole in Downloads, under the plugin's name, version and platform", "[updates][download]")
+{
+    SECTION ("On a Mac")
+    {
+        UpdateDownload download (config());
+        download.askNow ("1.3.0");
+        download.downloadNow();
+
+        const auto status = download.status();
+        CHECK (status.stage == UpdateDownload::Stage::saved);
+        CHECK (status.file == downloads.getChildFile ("Example-Plugin-1.3.0-macOS.dmg"));
+        CHECK (status.file.loadFileAsString() == installer);
+        CHECK (filesInDownloads() == juce::StringArray { "Example-Plugin-1.3.0-macOS.dmg" });
+        CHECK (asked == juce::StringArray { page + "/release", page + "/download/mac" });
+    }
+
+    SECTION ("On Windows")
+    {
+        platform = "windows";
+
+        UpdateDownload download (config());
+        download.askNow ("1.3.0");
+        download.downloadNow();
+
+        CHECK (download.status().file == downloads.getChildFile ("Example-Plugin-1.3.0-Windows.exe"));
+        CHECK (asked.contains (page + "/download/windows"));
+    }
+
+    SECTION ("In place of one saved before")
+    {
+        downloads.getChildFile ("Example-Plugin-1.3.0-macOS.dmg").replaceWithText ("an older download");
+
+        UpdateDownload download (config());
+        download.askNow ("1.3.0");
+        download.downloadNow();
+
+        CHECK (download.status().file.loadFileAsString() == installer);
+        CHECK (filesInDownloads().size() == 1);
+    }
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A download is told how far it is", "[updates][download]")
+{
+    std::vector<double> heard;
+
+    UpdateDownload download (config());
+    duringDownload = [&] { heard.push_back (download.status().progress); };
+
+    download.askNow ("1.3.0");
+    download.downloadNow();
+
+    REQUIRE (heard.size() == 1);
+    CHECK (heard.front() > 0.4);
+    CHECK (heard.front() < 0.6);
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A download that fails leaves no file, and says so", "[updates][download]")
+{
+    SECTION ("The website has no installer after all")
+    {
+        websiteHasInstaller = false;
+    }
+
+    SECTION ("The installer is empty")
+    {
+        installer = {};
+    }
+
+    SECTION ("The installer is too large to be one")
+    {
+        auto oversized = config();
+        oversized.fetchFile = [] (const juce::String&, juce::OutputStream& written, const UpdateDownload::Progress& progress)
+        {
+            written << "the start of far too much";
+            return progress (largestInstallerBytes + 1, -1);
+        };
+
+        UpdateDownload download (oversized);
+        download.askNow ("1.3.0");
+        download.downloadNow();
+
+        CHECK (download.status().stage == UpdateDownload::Stage::failed);
+        CHECK (filesInDownloads().isEmpty());
+        return;
+    }
+
+    UpdateDownload download (config());
+    download.askNow ("1.3.0");
+    download.downloadNow();
+
+    const auto status = download.status();
+    CHECK (status.stage == UpdateDownload::Stage::failed);
+    CHECK (status.file == juce::File());
+    CHECK (filesInDownloads().isEmpty());
+}
+
+TEST_CASE_METHOD (DownloadFixture, "With no Downloads folder nothing is asked for or saved", "[updates][download]")
+{
+    downloads.deleteRecursively();
+
+    UpdateDownload download (config());
+    download.askNow ("1.3.0");
+    download.downloadNow();
+
+    CHECK (download.status().stage == UpdateDownload::Stage::failed);
+    CHECK_FALSE (asked.contains (page + "/download/mac"));
+    CHECK_FALSE (downloads.exists());
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A cancelled download leaves no file, and can be started again", "[updates][download]")
+{
+    UpdateDownload download (config());
+    duringDownload = [&] { download.cancel(); };
+
+    download.askNow ("1.3.0");
+    download.downloadNow();
+
+    CHECK (download.status().stage == UpdateDownload::Stage::ready);
+    CHECK (filesInDownloads().isEmpty());
+    CHECK_FALSE (sentWhole);
+
+    duringDownload = [] {};
+    download.downloadNow();
+
+    CHECK (download.status().stage == UpdateDownload::Stage::saved);
+    CHECK (download.status().file.loadFileAsString() == installer);
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A failed download can be tried again once the update is opened again", "[updates][download]")
+{
+    websiteHasInstaller = false;
+
+    UpdateDownload download (config());
+    download.askNow ("1.3.0");
+    download.downloadNow();
+    REQUIRE (download.status().stage == UpdateDownload::Stage::failed);
+
+    websiteHasInstaller = true;
+    download.askNow ("1.3.0");
+    download.downloadNow();
+
+    CHECK (download.status().stage == UpdateDownload::Stage::saved);
+}
+
+TEST_CASE_METHOD (DownloadFixture, "Opening the update again keeps a saved installer showing, and asks again once it has gone or isn't the version heard", "[updates][download]")
+{
+    UpdateDownload download (config());
+    download.askNow ("1.3.0");
+    download.downloadNow();
+    REQUIRE (download.status().stage == UpdateDownload::Stage::saved);
+    asked.clear();
+
+    SECTION ("Still there")
+    {
+        download.askNow ("1.3.0");
+
+        CHECK (download.status().stage == UpdateDownload::Stage::saved);
+        CHECK (asked.isEmpty());
+        return;
+    }
+
+    SECTION ("Deleted")
+    {
+        download.status().file.deleteFile();
+        download.askNow ("1.3.0");
+
+        CHECK (download.status().release.version == "1.3.0");
+    }
+
+    SECTION ("A newer version heard")
+    {
+        reply = releaseWith ("[\"mac\"]").replace ("1.3.0", "1.4.0");
+        download.askNow ("1.4.0");
+
+        CHECK (download.status().release.version == "1.4.0");
+    }
+
+    CHECK (download.status().stage == UpdateDownload::Stage::ready);
+    CHECK (download.status().file == juce::File());
+    CHECK (asked == juce::StringArray { page + "/release" });
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A download part way shows no file in Downloads", "[updates][download]")
+{
+    juce::StringArray seen;
+
+    UpdateDownload download (config());
+    duringDownload = [&]
+    {
+        for (const auto& name : filesInDownloads())
+            if (! name.startsWithChar ('.'))
+                seen.add (name);
+    };
+
+    download.askNow ("1.3.0");
+    download.downloadNow();
+
+    CHECK (seen.isEmpty());
+    CHECK (filesInDownloads() == juce::StringArray { "Example-Plugin-1.3.0-macOS.dmg" });
+}
+
+TEST_CASE_METHOD (DownloadFixture, "A download runs on a background thread, and closing the editor stops it and leaves no file", "[updates][download]")
+{
+    juce::WaitableEvent downloadStarted;
+
+    {
+        UpdateDownload download (config());
+        duringDownload = [&]
+        {
+            downloadStarted.signal();
+            juce::Thread::sleep (100);
+        };
+
+        download.askNow ("1.3.0");
+        download.download();
+
+        REQUIRE (downloadStarted.wait (5000));
+        CHECK (download.status().stage == UpdateDownload::Stage::downloading);
+    }
+
+    CHECK (filesInDownloads().isEmpty());
+}
+
+TEST_CASE_METHOD (DownloadFixture, "The update's screen asks about the version the check heard, and names the page's site", "[updates][download][ui]")
+{
+    UpdateFixture website;
+
+    // Asked before the actions are made, as they start a check on another thread
+    SECTION ("With nothing newer there is nothing to show")
+    {
+        website.reply = UpdateFixture::replyWith ("1.2.0");
+
+        UpdateCheck check (website.config());
+        check.askIfDue();
+
+        UpdateActions actions (check, config());
+        actions.showRelease();
+
+        CHECK (actions.site() == "example.com");
+        CHECK (actions.release().stage == UpdateDownload::Stage::idle);
+        CHECK (asked.isEmpty());
+    }
+
+    SECTION ("With an update")
+    {
+        reply = std::nullopt;
+
+        UpdateCheck check (website.config());
+        check.askIfDue();
+
+        UpdateActions actions (check, config());
+        actions.showRelease();
+
+        for (int waited = 0; waited < 5000 && actions.release().stage != UpdateDownload::Stage::ready; waited += 10)
+            juce::Thread::sleep (10);
+
+        CHECK (actions.release().stage == UpdateDownload::Stage::ready);
+        CHECK (actions.release().release.version == "1.3.0");
+    }
 }

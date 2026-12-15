@@ -8,4 +8,5 @@
 #include "Config.cpp"
 #include "VersionOrder.cpp"
 #include "UpdateCheck.cpp"
+#include "UpdateDownload.cpp"
 #include "UpdateActions.cpp"

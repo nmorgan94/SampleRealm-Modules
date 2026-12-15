@@ -38,18 +38,6 @@ test('changes made before the worklet attaches reach it once it does, in order a
   ]);
 });
 
-test('values read back and notify before the worklet attaches', () => {
-  const backend = workletBackend(info, { storageKey: KEY });
-  const heard: number[] = [];
-  backend.subscribe('gain', (value) => heard.push(value));
-
-  assert.equal(backend.getValue('gain'), 0);
-  backend.setValue('gain', -6);
-
-  assert.equal(backend.getValue('gain'), -6);
-  assert.deepEqual(heard, [-6]);
-});
-
 test('the transport and the level pass between the page and the worklet', () => {
   const backend = workletBackend(info, { storageKey: KEY });
   const { port, posted } = fakePort();

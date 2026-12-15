@@ -24,4 +24,5 @@
 
 #include "VersionOrder.h"
 #include "UpdateCheck.h"
+#include "UpdateDownload.h"
 #include "UpdateActions.h"

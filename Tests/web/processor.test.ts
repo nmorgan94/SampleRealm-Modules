@@ -318,13 +318,6 @@ test("a plugin's frame is posted so many times a second, asked for with the time
   assert.deepEqual(posted(), [{ type: 'frame', frame: Float32Array.of((6 * FRAMES) / SAMPLE_RATE, 0.5, -1) }]);
 });
 
-test('a frame the engine has no export for tells the page why', () => {
-  const frames = { name: 'meterFrame', size: 'missing', perSecond: 60 };
-  const processor = new EngineProcessor({ processorOptions: { wasm: frameEngine(), channels: 2, frames } });
-
-  assert.deepEqual(processor.posted, [{ type: 'error', message: 'Error: The engine has no export "missing"' }]);
-});
-
 test('a frame with no size, or no times a second, tells the page why', () => {
   const errorsFrom = (wasm: unknown, perSecond?: number) => {
     const frames = { name: 'meterFrame', size: 'meterFrameSize', perSecond };

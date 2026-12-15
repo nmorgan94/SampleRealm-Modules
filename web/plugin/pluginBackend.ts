@@ -59,6 +59,10 @@ function pluginUpdates(initial: UpdateStatus): UpdateBackend {
     onStatus: listeners.add,
     openPage: () => void call('updateOpenPage'),
     setChecking: (checking) => void call('updateSetChecking', checking),
+    showRelease: async () => update(await call('updateShowRelease')),
+    download: () => void call('updateDownload'),
+    cancelDownload: () => void call('updateCancelDownload'),
+    showDownloaded: () => void call('updateShowDownloaded'),
   };
 }
 

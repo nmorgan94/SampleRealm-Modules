@@ -35,16 +35,12 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Tests.cmake)
 # The company and the product name the salt and the licence file, as a plugin's do
 juce_add_console_app(ModulesTests COMPANY_NAME Example VERSION 0.0.1)
 
-# A made-up key, so the key table isn't empty, and a made-up page, so it is the same in every shell
-set(ENV{LICENCE_KEYS} "00000000000000aa:00000000000000000000000000000000000000000000000000000000000000aa")
-set(ENV{ACTIVATION_URL} "https://example.com/activate")
-
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Licensing.cmake)
 
-# A made-up page, so it is the same in every shell
-set(ENV{UPDATE_URL} "https://example.com/plugins/example")
-
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Updates.cmake)
+# A made-up key, so the key table isn't empty, and a made-up page
+add_samplerealm_licence(ModulesTests
+    KEYS "00000000000000aa:00000000000000000000000000000000000000000000000000000000000000aa"
+    ACTIVATION_PAGE "https://example.com/activate")
 
 add_plugin_core(ModulesTests)
 
@@ -73,7 +69,6 @@ configure_test_app(ModulesTests)
 target_compile_definitions(ModulesTests PRIVATE LICENCE_PRODUCT_NAME="ModulesTests")
 
 target_link_libraries(ModulesTests PRIVATE
-    samplerealm::activation
     samplerealm::updates
     licensing::fixtures
     juce::juce_audio_basics)

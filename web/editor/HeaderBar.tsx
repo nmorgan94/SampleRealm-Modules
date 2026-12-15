@@ -11,7 +11,8 @@ import { presetActions } from './presetActions.ts';
 import { PresetBar } from './PresetBar.tsx';
 import type { Prompt } from './PromptOverlay.tsx';
 import { screenshotMenuItems, type ScreenshotBackend } from './screenshotActions.ts';
-import { updateMenuItems } from './updateActions.ts';
+import { openRelease, updateMenuItems } from './updateActions.ts';
+import { UpdateOverlay } from './UpdateOverlay.tsx';
 
 // Each plugin sets its own
 export interface HeaderLayout {
@@ -79,6 +80,11 @@ export function HeaderBar({ title, width, layout, backend, prompt, showManual, m
   const actions = presetActions(backend.presets, prompt);
   const { updates } = backend;
   const [menuMarked, setMenuMarked] = useState(() => !!updates?.status().notice);
+  const [updateShown, setUpdateShown] = useState(false);
+
+  const showUpdate = async () => {
+    if (updates) setUpdateShown(await openRelease(updates));
+  };
 
   useEffect(() => {
     setMenuMarked(!!updates?.status().notice);
@@ -98,7 +104,7 @@ export function HeaderBar({ title, width, layout, backend, prompt, showManual, m
       ...(ownMenuItems?.() ?? []),
       ...licence,
       ...lowPowerMenuItems(pageLowPower()),
-      ...updateMenuItems(updates),
+      ...updateMenuItems(updates, () => void showUpdate()),
     ]);
   };
 
@@ -120,6 +126,7 @@ export function HeaderBar({ title, width, layout, backend, prompt, showManual, m
       {menuMarked && <div className="pointer-events-none absolute rounded-full bg-title" style={menuMark(boxes.menu)} />}
       {menu.element}
       {meter(boxes.meter)}
+      {updates && updateShown && <UpdateOverlay updates={updates} installed={backend.info.version} close={() => setUpdateShown(false)} />}
     </>
   );
 }

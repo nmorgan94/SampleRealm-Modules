@@ -1,8 +1,11 @@
 namespace updates
 {
+    // An https address with a path and no trailing slash, or the same on http://localhost
+    bool isPage (const juce::String& address);
+
     /**
      * Whether the website has a newer version of this plugin, asked at most once a day.
-     * It only tells the user: nothing is downloaded. The contract is the website's docs/update-check.md.
+     * The contract is the website's docs/update-check.md.
      * Reads and writes a file, so never for the audio thread. Listeners hear when what it knows changes.
      */
     class UpdateCheck : public juce::ChangeBroadcaster,
@@ -25,17 +28,17 @@ namespace updates
             std::function<juce::Time()> now = [] { return juce::Time::getCurrentTime(); };
         };
 
-        // UPDATE_URL, this build's version and the plugin's own file: <COMPANY_NAME>/<PRODUCT_NAME>.updates
-        UpdateCheck();
+        // The plugin's page, this build's version and the plugin's own file: <COMPANY_NAME>/<PRODUCT_NAME>.updates
+        explicit UpdateCheck (const juce::String& page);
 
-        // For a plugin's tests: those made after are as in a build with no UPDATE_URL
-        static void ignoreUpdateUrl();
+        // For a plugin's tests: those made after from a page never ask
+        static void neverAsk();
 
         explicit UpdateCheck (Config);
 
         ~UpdateCheck() override;
 
-        // False in a build with no UPDATE_URL
+        // False with no page
         bool isConfigured() const                  { return config.page.isNotEmpty(); }
 
         // Opened for the user. Never an address from a reply

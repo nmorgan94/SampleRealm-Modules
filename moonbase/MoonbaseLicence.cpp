@@ -47,8 +47,8 @@ namespace
         config.httpConnectTimeout = std::chrono::seconds (5);
         config.httpRequestTimeout = std::chrono::seconds (10);
 
-        // A new version is offered in the licence panel, not put over the editor
-        config.autoPresentUpdate = false;
+        // A new version is offered by the updates module, as in a plugin with no licence
+        config.enableUpdatePrompt = false;
 
         // The button's page also starts the trial of a plugin that is sold
         if (isFree)

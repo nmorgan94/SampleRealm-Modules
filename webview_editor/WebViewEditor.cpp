@@ -378,11 +378,49 @@ void WebViewEditor::checkActivation()
 #endif
 
 #if JUCE_MODULE_AVAILABLE_updates
+// As UpdateStage in web/backend.ts. Nothing until the user opens the update
+static juce::String updateStageName (updates::UpdateDownload::Stage stage)
+{
+    using Stage = updates::UpdateDownload::Stage;
+
+    switch (stage)
+    {
+        case Stage::asking:       return "asking";
+        case Stage::ready:        return "ready";
+        case Stage::downloading:  return "downloading";
+        case Stage::saved:        return "saved";
+        case Stage::failed:       return "failed";
+        case Stage::idle:         break;
+    }
+
+    return {};
+}
+
 juce::var WebViewEditor::updateStatus() const
 {
     auto status = std::make_unique<juce::DynamicObject>();
     status->setProperty ("notice", updateActions->notice());
     status->setProperty ("checking", updateActions->isChecking());
+
+    const auto shown = updateActions->release();
+
+    if (const auto stage = updateStageName (shown.stage); stage.isNotEmpty())
+    {
+        auto release = std::make_unique<juce::DynamicObject>();
+        release->setProperty ("stage", stage);
+        release->setProperty ("version", shown.release.version);
+        release->setProperty ("notes", shown.release.notes);
+        release->setProperty ("hasInstaller", shown.release.hasInstaller);
+        release->setProperty ("progress", shown.progress);
+        release->setProperty ("fileName", shown.file.getFileName());
+        release->setProperty ("site", updateActions->site());
+       #if JUCE_MAC
+        release->setProperty ("fileManager", "Finder");
+       #else
+        release->setProperty ("fileManager", "Explorer");
+       #endif
+        status->setProperty ("release", juce::var (release.release()));
+    }
 
     return juce::var (status.release());
 }
@@ -410,6 +448,26 @@ juce::WebBrowserComponent::Options WebViewEditor::withUpdateFunctions (const juc
         .withNativeFunction ("updateSetChecking", [this] (const Args& args, Completion complete)
         {
             updateActions->setChecking (args[0]);
+            complete ({});
+        })
+        .withNativeFunction ("updateShowRelease", [this] (const Args&, Completion complete)
+        {
+            updateActions->showRelease();
+            complete (updateStatus());
+        })
+        .withNativeFunction ("updateDownload", [this] (const Args&, Completion complete)
+        {
+            updateActions->download();
+            complete ({});
+        })
+        .withNativeFunction ("updateCancelDownload", [this] (const Args&, Completion complete)
+        {
+            updateActions->cancelDownload();
+            complete ({});
+        })
+        .withNativeFunction ("updateShowDownloaded", [this] (const Args&, Completion complete)
+        {
+            updateActions->showDownloaded();
             complete ({});
         });
 }

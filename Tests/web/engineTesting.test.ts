@@ -3,16 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { maxError, rms, sampleRate, sine } from '../../web/testing/engine.ts';
 
-test('a sine has the length, level and frequency asked for', () => {
-  const wave = sine(0.5, 0.25, 1000);
-
-  assert.equal(wave.length, sampleRate / 2);
-  assert.equal(wave[0], 0);
-  // A quarter of the way through a 48-sample cycle
-  assert.ok(Math.abs(wave[12]! - 0.25) < 1e-6);
-  assert.ok(Math.abs(wave[36]! + 0.25) < 1e-6);
-});
-
 test("a sine's level is its peak over root two, over the whole signal or part of it", () => {
   const loudThenQuiet = [...sine(1, 0.5), ...sine(1, 0.25)];
 

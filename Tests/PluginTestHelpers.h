@@ -20,7 +20,7 @@ namespace TestHelpers
 
    #if JUCE_MODULE_AVAILABLE_updates
     // A plugin's tests never ask the website
-    inline const bool updateUrlIgnored = (updates::UpdateCheck::ignoreUpdateUrl(), true);
+    inline const bool updatesNeverAsked = (updates::UpdateCheck::neverAsk(), true);
    #endif
 
    #if JUCE_MODULE_AVAILABLE_moonbase

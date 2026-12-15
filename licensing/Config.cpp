@@ -1,4 +1,4 @@
-// What cmake/Licensing.cmake defines: the plugin's names, and the LICENCE_KEYS and ACTIVATION_URL it was configured with
+// What cmake/Licensing.cmake defines: the plugin's names, and the keys and activation page it was given
 namespace licensing::config
 {
     constexpr std::string_view companyName { SAMPLEREALM_COMPANY_NAME };

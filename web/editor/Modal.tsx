@@ -1,5 +1,7 @@
-// A panel over the whole editor that keeps the keyboard until it closes
+// A panel over the whole editor, wherever it's opened from, that keeps the keyboard until it closes
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { useEditorRoot } from './editorRoot.ts';
 import { juceHeight } from './fonts.ts';
 
 export const TITLE_HEIGHT = 24;
@@ -29,10 +31,13 @@ const wrapTab = (e: KeyboardEvent<HTMLElement>) => {
 
 export function Modal({ label, titleInset, panel, onClose, onPanelKey, focus, children }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const root = useEditorRoot();
 
-  useEffect(() => (focus?.current ?? panelRef.current)?.focus(), [focus]);
+  useEffect(() => (focus?.current ?? panelRef.current)?.focus(), [focus, root]);
 
-  return (
+  if (!root) return null;
+
+  return createPortal(
     <div
       tabIndex={-1}
       className="absolute inset-0 z-50 flex items-center justify-center bg-overlay-dim outline-none"
@@ -51,6 +56,7 @@ export function Modal({ label, titleInset, panel, onClose, onPanelKey, focus, ch
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    root,
   );
 }

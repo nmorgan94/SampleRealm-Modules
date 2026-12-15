@@ -2,6 +2,14 @@ namespace updates
 {
     static constexpr int connectionTimeoutMs = 4000;
 
+    static void askAsThePlugin (juce::WebInputStream& stream)
+    {
+        stream.withConnectionTimeout (connectionTimeoutMs);
+
+        // In place of the system's, which name the host and the user's language
+        stream.withExtraHeaders ("User-Agent: plugin-update-check\r\nAccept-Language: *");
+    }
+
     static juce::String fromConfig (std::string_view text)
     {
         return { text.data(), text.size() };
@@ -31,18 +39,47 @@ namespace updates
         return base.getChildFile (fromConfig (config::companyName)).getChildFile (fromConfig (config::productName) + ".updates");
     }
 
-    static std::atomic<bool> updateUrlIgnored { false };
-
-    void UpdateCheck::ignoreUpdateUrl()
+    bool isPage (const juce::String& address)
     {
-        updateUrlIgnored = true;
+        auto path = address;
+
+        if (path.startsWith ("https://"))
+        {
+            path = path.fromFirstOccurrenceOf ("https://", false, false);
+        }
+        else if (path.startsWith ("http://localhost"))
+        {
+            path = path.fromFirstOccurrenceOf ("http://localhost", false, false);
+
+            if (path.startsWithChar (':'))
+                path = path.substring (1).trimCharactersAtStart ("0123456789");
+
+            if (! path.startsWithChar ('/'))
+                return false;
+        }
+        else
+        {
+            return false;
+        }
+
+        return path.isNotEmpty()
+            && ! path.endsWithChar ('/')
+            && path.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789./_-");
     }
 
-    UpdateCheck::UpdateCheck()
-        : UpdateCheck (Config { .page = updateUrlIgnored ? juce::String() : fromConfig (config::updateUrl),
+    static std::atomic<bool> askingNothing { false };
+
+    void UpdateCheck::neverAsk()
+    {
+        askingNothing = true;
+    }
+
+    UpdateCheck::UpdateCheck (const juce::String& page)
+        : UpdateCheck (Config { .page = askingNothing || ! isPage (page) ? juce::String() : page,
                                 .thisVersion = JucePlugin_VersionString,
                                 .stateFile = stateFileLocation() })
     {
+        jassert (page.isEmpty() || isPage (page));
     }
 
     UpdateCheck::UpdateCheck (Config configToUse)
@@ -229,10 +266,7 @@ namespace updates
     std::optional<juce::String> UpdateCheck::fetchFromWebsite (const juce::String& address)
     {
         juce::WebInputStream stream (juce::URL (address), false);
-        stream.withConnectionTimeout (connectionTimeoutMs);
-
-        // In place of the system's, which name the host and the user's language
-        stream.withExtraHeaders ("User-Agent: plugin-update-check\r\nAccept-Language: *");
+        askAsThePlugin (stream);
 
         {
             const juce::ScopedLock lock (requestLock);

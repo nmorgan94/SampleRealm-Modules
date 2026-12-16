@@ -11,7 +11,7 @@ Code shared by every SampleRealm plugin, fetched by each at a pinned commit.
 | --- | --- |
 | `core/samplerealm/` | Headers the plugin and its wasm engine share: parameter specs and values, UI info, transport, peak meter, spectrum analyser |
 | `licensing/` | JUCE module: machine code, offline licence verification, activation |
-| `controls/` | JUCE module: `createParameterLayout`. Needs none of the modules below |
+| `controls/` | JUCE module: `createParameterLayout` and `ParameterValues`. Needs none of the modules below |
 | `editor/` | JUCE module: what the editor needs natively: presets, screenshots, where the plugin runs. No licensing |
 | `activation/` | JUCE module: what the activation bar's buttons do, on `editor/` and `licensing/` |
 | `updates/` | JUCE module: asks the website for the plugin's latest version, and what the menu's update items do. Needs none of the modules above |
@@ -111,7 +111,8 @@ pinned before the folder was renamed):
 - What every plugin tests the same way is a helper here, called in one line from the plugin's test:
   `parametersMatch`, `onlyMonoOrStereoOut`, `invalidStateIsIgnored`, `sessionReopensAsSaved` and
   `factoryPresetsSetEveryParameter` in `Tests/PluginTestHelpers.h`, and the last one's twin for the demo in
-  `web/testing/presets.ts`. `Tests/PluginTestHelperTests.cpp` runs them on a stub.
+  `web/testing/presets.ts`. `Tests/PluginTestHelperTests.cpp` runs them on a stub. `releaseProblems` is for
+  once a plugin has shipped: see Parameters across versions.
 
 ### A plugin without the header
 
@@ -134,7 +135,10 @@ pinned before the folder was renamed):
 - `performanceControl (...)` around a spec, such as pitch bend, marks it played live: give
   `PresetManager::performanceControlIds (specs)` to `PresetManager::Config::ignoredParameterIds`, so presets don't save it and moving it isn't an edit. The web
   demo's presets do the same from `uiInfo`, where `isPerformanceControl` is there only when true.
-- `createParameterLayout (specs, versionHint, floatAttributesFor)` gives a real parameter value text of the plugin's own.
+- `createParameterLayout (specs, floatAttributesFor)` gives a real parameter value text of the plugin's own.
+- `withVersionHint (spec, n)` gives a parameter added after a release its version hint: see Parameters across versions.
+- `ParameterValues { apvts, specs }`, a member after the APVTS, is how `processBlock` reads parameters: `valueOf (spec)`
+  takes no lock and allocates nothing.
 - `WorkletBackend.showValue (id, value)` shows a value the engine set itself, from MIDI say, without sending it back.
 - `onEvent (name, listener)` in `pluginBackend.ts` hears what `Plugin::onTick` emits, and
   `initialData (name)` reads what `Plugin::withOptions` adds.
@@ -263,6 +267,36 @@ its installer in Downloads when asked. It never runs one.
   `menu-highlight` and `menu-highlight-text`.
 - Fonts: `fonts.ts` assumes Orbitron.
 - The manual: `useManual(markdown)`.
+
+## Parameters across versions
+
+Once a plugin has shipped, sessions, presets and host automation saved with it must still work. Logic and GarageBand
+find a parameter by its place in the AU list, which is sorted by version hint.
+
+- **Adding:** every spec's hint is 1 unless given. A parameter added after a release is
+  `withVersionHint ({ ... }, n)`, n being one more than the highest hint already shipped. Those added in the same
+  release share n.
+- **Retiring, never removing:** keep its spec in `all` with the same id, range and hint, and its snapshot row. Stop
+  reading it in the DSP, and take away its control and its part of the manual. Its name may end "(unused)". An old
+  project that used it may now sound different: decide that as any change to the sound.
+- **Changing one that shipped:**
+
+  | Change | |
+  | --- | --- |
+  | Name, unit, value text, default, a choice's name | Safe |
+  | A choice added at the end | Sessions keep theirs; automation and modulation of that parameter shift. Say so in the release notes |
+  | Range, skew, step, centre | Avoid: automation is saved as 0 to 1 and would play other values. Add a parameter instead |
+  | `automatable` turned off | Avoid: automation saved for it stops playing |
+  | Kind, a choice inserted, removed or moved, the id, the hint | Never |
+  | What it does to the sound | Only on purpose: the plugin's golden renders catch it |
+
+  A changed row in the plugin's snapshot test is a change to a shipped parameter, so it is checked against this table.
+- **At each release:** from the release commit, write the processor's state as `Tests/fixtures/session-<version>.xml`
+  with a hidden test, as golden renders are recorded: `getStateInformation`, then `getXmlFromBinary` and `writeTo`.
+  Point the plugin's release test at it: `CHECK (TestHelpers::releaseProblems (processor, *session) == "")`.
+  It names a parameter that's gone, or one added without a higher hint. The first release adds the test.
+- **Before a release that adds or retires parameters:** open a project saved with the last release in Logic and in a
+  VST3 host, and check its automation still moves the same controls.
 
 ## Rules
 

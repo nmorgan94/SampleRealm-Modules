@@ -6,12 +6,8 @@
 /** A plugin with one parameter and no sound, for these tests. */
 namespace StubPlugin
 {
-    inline constexpr int versionHint = 1;
-
     inline constexpr ParameterSpecs::Spec gain { "gain", "Gain", ParameterSpecs::Kind::real, -24.0f, 24.0f, 0.0f, 0.1f, 1.0f, "dB" };
     inline constexpr std::array all { &gain };
-
-    inline const juce::ParameterID gainId { gain.id, versionHint };
 
     // A preset file as PresetManager writes it
     inline juce::MemoryBlock presetFile (const juce::String& name, const juce::String& category, float gainValue)
@@ -52,7 +48,7 @@ namespace StubPlugin
         juce::AudioProcessorValueTreeState& getAPVTS()   { return apvts; }
 
     private:
-        juce::AudioProcessorValueTreeState apvts { *this, nullptr, "Parameters", createParameterLayout (all, versionHint) };
+        juce::AudioProcessorValueTreeState apvts { *this, nullptr, "Parameters", createParameterLayout (all) };
     };
 
     /** A synth with presets and state, as a plugin has them. */

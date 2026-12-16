@@ -83,6 +83,28 @@ TEST_CASE ("A centre lies inside a real spec's range, in place of a skew, and th
         + R"(","params":[{"id":"tone","name":"Tone","kind":"real","min":200,"max":16000,"defaultValue":4000,"step":0,"skew":0.400573,"unit":"","choices":[]}]})");
 }
 
+TEST_CASE ("A plugin's own kind of spec keeps what it adds when given a version hint", "[core][parameters]")
+{
+    using namespace ParameterSpecs;
+
+    struct FormattedSpec : Spec { int decimals; };
+    constexpr auto formatted = withVersionHint (FormattedSpec { toggle ("mute", "Mute", true), 2 }, 3);
+
+    CHECK (formatted.versionHint == 3);
+    CHECK (formatted.decimals == 2);
+}
+
+TEST_CASE ("A version hint below 1 isn't valid", "[core][parameters]")
+{
+    using namespace ParameterSpecs;
+
+    constexpr auto first = withVersionHint (toggle ("mute", "Mute", true), 1);
+    constexpr auto unset = withVersionHint (toggle ("mute", "Mute", true), 0);
+
+    CHECK (areValid (std::array { &first }));
+    CHECK_FALSE (areValid (std::array { &unset }));
+}
+
 TEST_CASE ("A toggle is 0 or 1, automatable or not", "[core][parameters]")
 {
     using namespace ParameterSpecs;

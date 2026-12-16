@@ -21,3 +21,4 @@
 #include <samplerealm/ParameterSpec.h>
 
 #include "ParameterLayout.h"
+#include "ParameterValues.h"

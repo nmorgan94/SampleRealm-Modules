@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <optional>
 #include <span>
 
@@ -27,6 +28,8 @@ namespace ParameterSpecs
         bool isPerformanceControl = false;
         // The value half way along a real spec's range, in place of skew
         std::optional<float> centre = std::nullopt;
+        // Where Logic and GarageBand list it: see the README's "Parameters across versions"
+        int versionHint = 1;
     };
 
     constexpr Spec integer (const char* id, const char* name, int min, int max, int defaultValue, const char* unit = "")
@@ -68,6 +71,15 @@ namespace ParameterSpecs
         return spec;
     }
 
+    /** For a parameter added after a release: withVersionHint ({ ... }, 2), one more than the highest hint already shipped.
+        A plugin's own kind of spec, such as Drums' DrumSpec, stays one. */
+    template <std::derived_from<Spec> SpecType = Spec>
+    constexpr SpecType withVersionHint (SpecType spec, int versionHint)
+    {
+        spec.versionHint = versionHint;
+        return spec;
+    }
+
     /** The range's skew: the spec's own, or what puts its centre half way, as NormalisableRange::setSkewForCentre. */
     inline float skewOf (const Spec& spec)
     {
@@ -78,11 +90,14 @@ namespace ParameterSpecs
     }
 
     /** Integer, choice and toggle specs need step 1, a choice spec's range is 0 to its last choice, a toggle is 0 or 1 with no choices,
-        and a centre lies inside a real spec's range, with no skew of its own. */
+        a centre lies inside a real spec's range, with no skew of its own, and a version hint is at least 1. */
     constexpr bool areValid (std::span<const Spec* const> specs)
     {
         return std::ranges::all_of (specs, [] (const Spec* spec)
         {
+            if (spec->versionHint < 1)
+                return false;
+
             if (spec->centre && (spec->kind != Kind::real || spec->skew != 1.0f || *spec->centre <= spec->min || *spec->centre >= spec->max))
                 return false;
 

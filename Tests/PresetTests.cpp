@@ -31,7 +31,7 @@ namespace
             return config;
         }() };
 
-        float gain()   { return getParameter (processor, StubPlugin::gainId); }
+        float gain()   { return getParameter (processor, StubPlugin::gain.id); }
     };
 
     // By name alone, the boosts would come first
@@ -62,7 +62,7 @@ TEST_CASE_METHOD (PresetFixture, "Moving a parameter marks the preset modified u
 {
     REQUIRE (presets.loadPreset (presets.find ("Boost +3", true).value()));
 
-    setParameter (processor, StubPlugin::gainId, -1.0f);
+    setParameter (processor, StubPlugin::gain.id, -1.0f);
     CHECK (presets.isModified());
 
     REQUIRE (presets.loadPreset (presets.find ("Boost +3", true).value()));
@@ -95,7 +95,7 @@ namespace
             PresetManager::Config config;
             config.fileExtension = ".srtest";
             config.userDirectory = userDirectory;
-            config.ignoredParameterIds = { StubPlugin::gainId.getParamID() };
+            config.ignoredParameterIds = { StubPlugin::gain.id };
             return config;
         }() };
     };
@@ -115,20 +115,20 @@ TEST_CASE ("Presets ignore the specs marked as performance controls", "[presets]
 
 TEST_CASE_METHOD (IgnoredGainFixture, "An ignored parameter doesn't mark the preset modified, isn't saved, and resets on load", "[presets]")
 {
-    setParameter (processor, StubPlugin::gainId, 6.0f);
+    setParameter (processor, StubPlugin::gain.id, 6.0f);
     CHECK_FALSE (presets.isModified());
 
     REQUIRE (presets.saveUserPreset ("Mine", {}).wasOk());
     CHECK_FALSE (userDirectory.getChildFile ("Mine.srtest").loadFileAsString().contains ("\"gain\""));
 
     REQUIRE (presets.loadPreset (presets.find ("Mine", false).value()));
-    CHECK_THAT (getParameter (processor, StubPlugin::gainId), WithinAbs (0.0, 1.0e-4));
+    CHECK_THAT (getParameter (processor, StubPlugin::gain.id), WithinAbs (0.0, 1.0e-4));
 }
 
 TEST_CASE_METHOD (PresetFixture, "Init restores the defaults", "[presets]")
 {
     REQUIRE (presets.loadPreset (presets.find ("Boost +6", true).value()));
-    setParameter (processor, StubPlugin::gainId, 4.0f);
+    setParameter (processor, StubPlugin::gain.id, 4.0f);
 
     presets.loadInit();
 
@@ -156,7 +156,7 @@ TEST_CASE_METHOD (PresetFixture, "Next and previous wrap, and start from either 
 
 TEST_CASE_METHOD (PresetFixture, "User presets save, rename and delete in their folder", "[presets]")
 {
-    setParameter (processor, StubPlugin::gainId, -3.0f);
+    setParameter (processor, StubPlugin::gain.id, -3.0f);
 
     REQUIRE (presets.saveUserPreset ("Mine", "Down").wasOk());
     const auto mine = userDirectory.getChildFile ("Mine.srtest");
@@ -264,7 +264,7 @@ TEST_CASE_METHOD (PresetFixture, "State from before presets existed shows Init, 
     REQUIRE (presets.loadPreset (presets.find ("Boost +6", true).value()));
 
     juce::ValueTree state (processor.getAPVTS().state.getType());
-    state.appendChild ({ "PARAM", { { "id", StubPlugin::gainId.getParamID() }, { "value", -20.0f } } }, nullptr);
+    state.appendChild ({ "PARAM", { { "id", StubPlugin::gain.id }, { "value", -20.0f } } }, nullptr);
     presets.restoreState (state);
 
     CHECK_THAT (gain(), WithinAbs (-20.0, 1.0e-4));
@@ -282,7 +282,7 @@ TEST_CASE_METHOD (PresetFixture, "The preset's name and modified flag travel wit
     else
         REQUIRE (presets.saveUserPreset ("Mine", "Up").wasOk());
 
-    setParameter (processor, StubPlugin::gainId, 2.0f);
+    setParameter (processor, StubPlugin::gain.id, 2.0f);
 
     auto saved = processor.getAPVTS().copyState();
     presets.addPresetInfoTo (saved);

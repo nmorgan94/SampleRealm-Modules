@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <vector>
 
 #if JUCE_MODULE_AVAILABLE_updates
@@ -41,17 +42,17 @@ namespace TestHelpers
 
     // Sets a parameter in its real units (e.g. dB) the way a host would
     template <typename Processor>
-    void setParameter (Processor& processor, const juce::ParameterID& id, float value)
+    void setParameter (Processor& processor, juce::StringRef id, float value)
     {
-        auto* parameter = processor.getAPVTS().getParameter (id.getParamID());
+        auto* parameter = processor.getAPVTS().getParameter (id);
         REQUIRE (parameter != nullptr);
         parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
     }
 
     template <typename Processor>
-    float getParameter (Processor& processor, const juce::ParameterID& id)
+    float getParameter (Processor& processor, juce::StringRef id)
     {
-        auto* value = processor.getAPVTS().getRawParameterValue (id.getParamID());
+        auto* value = processor.getAPVTS().getRawParameterValue (id);
         REQUIRE (value != nullptr);
         return value->load();
     }
@@ -235,6 +236,44 @@ namespace TestHelpers
             CHECK (parameter->getText (0.5f, 100) == expected.textAt0HalfAnd1[1]);
             CHECK (parameter->getText (1.0f, 100) == expected.textAt0HalfAnd1[2]);
         }
+    }
+
+    // Against a session the last release saved: a parameter gone, or one added without a higher version hint.
+    // Empty when there's neither. A shipped parameter's changed hint is the snapshot test's to catch.
+    inline juce::String releaseProblems (const juce::AudioProcessor& processor, const juce::XmlElement& releasedSession)
+    {
+        if (releasedSession.getChildByName ("PARAM") == nullptr)
+            return "The session has no parameters";
+
+        std::map<juce::String, int> addedHints;
+
+        for (auto* parameter : processor.getParameters())
+            if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (parameter))
+                addedHints[ranged->getParameterID()] = ranged->getVersionHint();
+
+        juce::StringArray problems;
+        int highestReleasedHint = 0;
+
+        for (auto* saved : releasedSession.getChildWithTagNameIterator ("PARAM"))
+        {
+            const auto id = saved->getStringAttribute ("id");
+
+            if (const auto found = addedHints.find (id); found != addedHints.end())
+            {
+                highestReleasedHint = std::max (highestReleasedHint, found->second);
+                addedHints.erase (found);
+            }
+            else
+            {
+                problems.add (id + " is gone");
+            }
+        }
+
+        for (const auto& [id, hint] : addedHints)
+            if (hint <= highestReleasedHint)
+                problems.add (id + " was added with version hint " + juce::String (hint) + ", not above " + juce::String (highestReleasedHint));
+
+        return problems.joinIntoString ("; ");
     }
 
     // For a synth: one output bus and no input, as a host asks

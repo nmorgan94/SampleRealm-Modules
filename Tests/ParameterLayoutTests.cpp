@@ -10,7 +10,7 @@ namespace
     constexpr const char* shapes[] { "Sine", "Saw", "Square" };
 
     constexpr ParameterSpecs::Spec level { "level", "Level", ParameterSpecs::Kind::real, -60.0f, 6.0f, -12.0f, 0.5f, 2.0f, "dB" };
-    constexpr auto voices = ParameterSpecs::integer ("voices", "Voices", 1, 8, 4, "v");
+    constexpr auto voices = ParameterSpecs::withVersionHint (ParameterSpecs::integer ("voices", "Voices", 1, 8, 4, "v"), 2);
     constexpr auto shape = ParameterSpecs::choice ("shape", "Shape", shapes, 1);
     constexpr auto mute = ParameterSpecs::toggle ("mute", "Mute", true);
     constexpr auto scope = ParameterSpecs::notAutomatable (ParameterSpecs::toggle ("scope", "Scope", false));
@@ -18,11 +18,11 @@ namespace
 }
 
 //==============================================================================
-TEST_CASE ("The layout has a parameter of the right kind for each spec, in order", "[parameters]")
+TEST_CASE ("The layout has a parameter of the right kind for each spec, in order, with the spec's version hint", "[parameters]")
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     StubPlugin::SilentProcessor host;
-    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs, 3) };
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs) };
 
     const auto& parameters = host.getParameters();
     REQUIRE (parameters.size() == 5);
@@ -32,7 +32,7 @@ TEST_CASE ("The layout has a parameter of the right kind for each spec, in order
     CHECK (levelParameter->getParameterID() == "level");
     CHECK (levelParameter->getName (32) == "Level");
     CHECK (levelParameter->getLabel() == "dB");
-    CHECK (levelParameter->getVersionHint() == 3);
+    CHECK (levelParameter->getVersionHint() == 1);
     CHECK_THAT (levelParameter->range.start, WithinAbs (-60.0, 1.0e-6));
     CHECK_THAT (levelParameter->range.end, WithinAbs (6.0, 1.0e-6));
     CHECK_THAT (levelParameter->range.interval, WithinAbs (0.5, 1.0e-6));
@@ -43,14 +43,14 @@ TEST_CASE ("The layout has a parameter of the right kind for each spec, in order
     REQUIRE (voicesParameter != nullptr);
     CHECK (voicesParameter->getParameterID() == "voices");
     CHECK (voicesParameter->getLabel() == "v");
-    CHECK (voicesParameter->getVersionHint() == 3);
+    CHECK (voicesParameter->getVersionHint() == 2);
     CHECK (voicesParameter->getRange() == juce::Range<int> (1, 8));
     CHECK (voicesParameter->get() == 4);
 
     auto* shapeParameter = dynamic_cast<juce::AudioParameterChoice*> (parameters[2]);
     REQUIRE (shapeParameter != nullptr);
     CHECK (shapeParameter->getParameterID() == "shape");
-    CHECK (shapeParameter->getVersionHint() == 3);
+    CHECK (shapeParameter->getVersionHint() == 1);
     CHECK (shapeParameter->choices == juce::StringArray { "Sine", "Saw", "Square" });
     CHECK (shapeParameter->getCurrentChoiceName() == "Saw");
 
@@ -58,7 +58,7 @@ TEST_CASE ("The layout has a parameter of the right kind for each spec, in order
     REQUIRE (muteParameter != nullptr);
     CHECK (muteParameter->getParameterID() == "mute");
     CHECK (muteParameter->getName (32) == "Mute");
-    CHECK (muteParameter->getVersionHint() == 3);
+    CHECK (muteParameter->getVersionHint() == 1);
     CHECK (muteParameter->get());
     CHECK (muteParameter->isAutomatable());
 
@@ -76,7 +76,7 @@ TEST_CASE ("A toggle is on or off, whatever the host sends", "[parameters]")
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     StubPlugin::SilentProcessor host;
-    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs, 1) };
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs) };
     auto& muteParameter = *apvts.getParameter ("mute");
 
     muteParameter.setValue (0.8f);
@@ -90,7 +90,7 @@ TEST_CASE ("A choice reads its names in any case, then numbers", "[parameters]")
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     StubPlugin::SilentProcessor host;
-    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs, 1) };
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs) };
     auto& shapeParameter = *apvts.getParameter ("shape");
 
     CHECK_THAT (shapeParameter.getValueForText (" square "), WithinAbs (1.0, 1.0e-6));
@@ -115,7 +115,7 @@ TEST_CASE ("A real parameter can take value text of the plugin's own, and the re
                          .withValueFromStringFunction ([] (const juce::String& text) { return text.fromFirstOccurrenceOf ("at ", false, false).getFloatValue(); });
     };
 
-    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs, 1, withLevelText) };
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs, withLevelText) };
 
     // Only real specs are asked about
     CHECK (asked == std::vector<juce::String> { "level" });
@@ -136,7 +136,7 @@ TEST_CASE ("A real parameter's text has its step's decimal places, and no minus 
 
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     StubPlugin::SilentProcessor host;
-    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (textSpecs, 1) };
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (textSpecs) };
 
     auto& levelParameter = *apvts.getParameter ("level");
     CHECK (levelParameter.getText (levelParameter.convertTo0to1 (-12.0f), 100) == "-12.0");
@@ -156,7 +156,7 @@ TEST_CASE ("A spec with a centre has that value half way along its range, as set
 
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     StubPlugin::SilentProcessor host;
-    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (toneSpecs, 1) };
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (toneSpecs) };
 
     juce::NormalisableRange<float> expected { 200.0f, 16000.0f };
     expected.setSkewForCentre (3000.0f);
@@ -167,4 +167,25 @@ TEST_CASE ("A spec with a centre has that value half way along its range, as set
 
     // The web editor is told the same skew
     CHECK (juce::exactlyEqual (ParameterSpecs::skewOf (tone), expected.skew));
+}
+
+TEST_CASE ("Each spec's value reads as the host last set it, in its own units", "[parameters]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    StubPlugin::SilentProcessor host;
+    juce::AudioProcessorValueTreeState apvts { host, nullptr, "Parameters", createParameterLayout (specs) };
+    const ParameterValues values { apvts, specs };
+
+    const auto setFromHost = [&apvts] (const ParameterSpecs::Spec& spec, float value)
+    {
+        auto& parameter = *apvts.getParameter (spec.id);
+        parameter.setValueNotifyingHost (parameter.convertTo0to1 (value));
+    };
+
+    setFromHost (level, -30.0f);
+    setFromHost (voices, 6.0f);
+
+    CHECK_THAT (values.valueOf (level), WithinAbs (-30.0, 1.0e-4));
+    CHECK_THAT (values.valueOf (voices), WithinAbs (6.0, 1.0e-6));
+    CHECK_THAT (values.valueOf (shape), WithinAbs (1.0, 1.0e-6));
 }

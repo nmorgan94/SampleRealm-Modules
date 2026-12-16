@@ -44,10 +44,9 @@ namespace
         };
     }
 
-    std::unique_ptr<juce::RangedAudioParameter> makeParameter (const ParameterSpecs::Spec& spec, int versionHint,
-                                                               const FloatAttributesFor& floatAttributesFor)
+    std::unique_ptr<juce::RangedAudioParameter> makeParameter (const ParameterSpecs::Spec& spec, const FloatAttributesFor& floatAttributesFor)
     {
-        const juce::ParameterID id { spec.id, versionHint };
+        const juce::ParameterID id { spec.id, spec.versionHint };
 
         switch (spec.kind)
         {
@@ -102,13 +101,12 @@ namespace
 
 //==============================================================================
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout (std::span<const ParameterSpecs::Spec* const> specs,
-                                                                           int versionHint,
                                                                            const FloatAttributesFor& floatAttributesFor)
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     for (const auto* spec : specs)
-        layout.add (makeParameter (*spec, versionHint, floatAttributesFor));
+        layout.add (makeParameter (*spec, floatAttributesFor));
 
     return layout;
 }
